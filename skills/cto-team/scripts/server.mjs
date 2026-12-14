@@ -573,7 +573,19 @@ function shipGate(t, body, actor, changes) {
   return 'shipping';
 }
 /** Called after every PR refresh: a Shipping ticket finishes when CI passes, and the PM is told once per failure. */
+/** A ticket in Ship or Done whose open PR has failing checks goes back to Queued: nothing with failing CI stays finished. */
+function requeueOnFailure(t) {
+  if (!['shipping', 'done'].includes(t.status) || !t.pr || t.pr.state !== 'OPEN' || !t.pr.checks?.failed || t.ship?.waived) return false;
+  const from = COLUMNS.find((c) => c.id === t.status)?.name, n = `#${t.pr.number}`, failing = t.pr.checks.failing.join(', ');
+  t.status = 'backlog'; enterStage(t, 'pm'); t.progress = 0; releaseAgentsOn(t.id);
+  t.ship = { ...(t.ship || {}), pending: false, requeuedAt: nowIso(), notified: `failed:${failing}` };
+  const msg = `CI failed on ${n}: ${failing}. Moved ${from} → Queued until it is fixed.`.slice(0, 280);
+  addLog(t, 'pm', 'blocker', msg);
+  emit('ci.failed', 'pm', t.id, msg, { inbox: true });
+  return true;
+}
 function advanceShip(t) {
+  if (requeueOnFailure(t)) return true;
   if (t.status !== 'shipping') return false;
   const st = shipState(t), n = t.pr ? `#${t.pr.number}` : 'the PR';
   t.ship = t.ship || { pending: true, requestedAt: nowIso(), by: 'pm', notified: null };
@@ -594,6 +606,50 @@ function advanceShip(t) {
   }
   if (!key) t.ship.notified = null;
   return false;
+}
+
+// ---------------------------------------------------------------- related tickets and assets
+
+const TICKET_REF = /\bT-\d+\b/g;
+const refsIn = (text) => new Set(String(text || '').match(TICKET_REF) || []);
+/** Tickets connected to this one, each with why: parent, sub-task, mentioned, mentions it, or linked through a document. */
+function relatedTickets(t) {
+  const out = new Map();
+  const add = (id, why) => {
+    if (!id || id === t.id) return;
+    const o = board.tickets.find((x) => x.id === id);
+    if (!o) return;
+    const r = out.get(id) || { id, title: o.title, status: o.status, archived: !!o.archived, why: [] };
+    if (!r.why.includes(why)) r.why.push(why);
+    out.set(id, r);
+  };
+  add(t.parent, 'parent');
+  for (const o of board.tickets) if (o.parent === t.id) add(o.id, 'sub-task');
+  const own = [t.title, t.summary, t.description, ...(t.acceptance || []), ...t.log.map((l) => l.message), t.escalation?.question, t.escalation?.context].join('\n');
+  for (const id of refsIn(own)) add(id, 'mentioned here');
+  for (const o of board.tickets) {
+    if (o.id === t.id) continue;
+    const theirs = [o.title, o.summary, o.description, ...(o.acceptance || []), ...o.log.map((l) => l.message)].join('\n');
+    if (refsIn(theirs).has(t.id)) add(o.id, 'mentions this');
+  }
+  for (const l of store.allLinks()) {
+    if (l.srcTicket === t.id && /^T-\d+$/.test(l.dst)) add(l.dst, `linked from ${l.src}`);
+    if (l.dst === t.id && l.srcTicket && l.srcTicket !== t.id) add(l.srcTicket, `its ${l.src} links here`);
+  }
+  if (t.branch) for (const o of board.tickets) if (o.id !== t.id && o.branch === t.branch) add(o.id, 'same branch');
+  if (t.pr) for (const o of board.tickets) if (o.id !== t.id && o.pr?.url === t.pr.url) add(o.id, 'same pull request');
+  return [...out.values()].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+}
+/** Every artifact on the board, newest first, with the tickets its document links to. */
+function listAssets() {
+  const linksBy = new Map();
+  for (const l of store.allLinks()) if (/^T-\d+$/.test(l.dst)) { const s = linksBy.get(l.src) || new Set(); s.add(l.dst); linksBy.set(l.src, s); }
+  const out = [];
+  for (const t of board.tickets) t.artifacts.forEach((a, n) => {
+    const linked = a.doc ? [...(linksBy.get(a.doc) || [])].filter((x) => x !== t.id) : [];
+    out.push({ ...a, ticket: t.id, index: n, ticketTitle: t.title, ticketStatus: t.status, archived: !!t.archived, linked, url: a.kind === 'url' ? a.path : a.doc ? `/api/docs/${a.doc}/raw` : `/api/tickets/${t.id}/artifacts/${n}` });
+  });
+  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 }
 
 function setPr(id, body) {
@@ -880,7 +936,8 @@ async function route(req, res) {
       waiters.push(w);
     });
   }
-  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) { const t = ticketOr404(match[1]); return send(res, 200, { ...t, log: store.fullLog(t.id) }); }
+  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) { const t = ticketOr404(match[1]); return send(res, 200, { ...t, log: store.fullLog(t.id), related: relatedTickets(t) }); }
+  if (m === 'GET' && p === '/api/assets') return send(res, 200, listAssets());
   if (m === 'GET' && p === '/api/docs') return send(res, 200, store.listDocs({ kind: url.searchParams.get('kind'), ticket: url.searchParams.get('ticket'), q: url.searchParams.get('q') }));
   if (m === 'GET' && p === '/api/decisions') return send(res, 200, store.decisions());
   if (m === 'GET' && p === '/api/events') return send(res, 200, store.eventsBefore(Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER));

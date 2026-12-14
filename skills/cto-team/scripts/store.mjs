@@ -214,6 +214,10 @@ export function openStore(dataDir) {
     return r ? r.id : null;
   }
 
+/** Every document-to-ticket and document-to-document link, for the related-tickets graph and the assets view. */
+  function allLinks() {
+    return q('SELECT l.src, l.dst, d.ticket AS srcTicket FROM doc_links l JOIN docs d ON d.id = l.src').all().map((r) => ({ ...r }));
+  }
   function listDocs({ kind, ticket, q: search, limit = 200 } = {}) {
     if (search) {
       const terms = String(search).replace(/["'*^():]/g, ' ').trim().split(/\s+/).filter(Boolean).map((w) => `"${w}"*`).join(' ');
@@ -250,7 +254,7 @@ export function openStore(dataDir) {
   }
 
   return {
-    db, meta, setMeta, loadBoard, persist, fullLog, inboxSince, eventsBefore, decisions, empty, importBoard,
+    db, meta, setMeta, loadBoard, allLinks, persist, fullLog, inboxSince, eventsBefore, decisions, empty, importBoard,
     createDoc, addVersion, patchDoc, getDoc, listDocs, docContent, findDocBySource, textOf,
   };
 }

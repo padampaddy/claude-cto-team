@@ -254,6 +254,19 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .lb .nav.p { left: 14px; } .lb .nav.n { right: 14px; }
 .lb .lx { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
 .fthumb { display: block; margin-top: 5px; width: 120px; height: 68px; object-fit: cover; object-position: top; border-radius: 4px; border: 1px solid var(--line); cursor: zoom-in; }
+.arow { display: grid; grid-template-columns: 22px minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 1fr) 110px; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line2); font-size: 13px; }
+.ahead { display: grid; grid-template-columns: 22px minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 1fr) 110px; gap: 10px; padding: 6px 14px; font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .03em; }
+.arow .ai { color: var(--ink3); display: flex; } .arow .ai svg { width: 15px; height: 15px; }
+.arow .al { font-weight: 500; text-align: left; }
+.arow .tt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.arow .t1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arow .t2 { font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atk, .alk { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.at-t { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.arow .rt { justify-content: flex-end; font-size: 12px; color: var(--ink3); gap: 6px; display: flex; }
+.rel .row .why { display: flex; gap: 4px; flex-wrap: wrap; }
+.rel .why span { font-size: 11px; color: var(--ink2); background: var(--hover); border-radius: 4px; padding: 1px 6px; }
+@media (max-width: 900px) { .arow, .ahead { grid-template-columns: 22px minmax(0, 1fr) auto; } .arow .alk, .ahead span:nth-child(4), .arow .rt, .ahead span:nth-child(5) { display: none; } }
 .gday { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 16px 0 8px; }
 .gday:first-child { margin-top: 0; }
 .pbar { height: 3px; border-radius: 2px; background: var(--line2); overflow: hidden; }
@@ -439,7 +452,7 @@ pre.logs { margin: 0; padding: 12px 14px; max-height: 60vh; overflow: auto; font
     <div class="side-foot" style="margin-top:0"><span class="dot" id="livedot"></span><span id="livet">Connecting</span><button data-act="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button></div>
   </aside>
   <section class="main">
-    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option><option value="evidence">Evidence</option><option value="wiki">Wiki</option><option value="sessions">PM sessions</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
+    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option><option value="assets">Assets</option><option value="wiki">Wiki</option><option value="sessions">PM sessions</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
       <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search tickets" aria-label="Search tickets"><kbd>/</kbd></label><button class="btn mobile" data-act="new" aria-label="New ticket">New</button>
     </header>
     <div class="scroll" data-scroll="main"><div class="content" id="page"><p class="muted">Loading…</p></div></div>
@@ -487,11 +500,12 @@ const VIEWS = [
   ['overview', 'Overview', '<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>'],
   ['board', 'Board', '<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>'],
   ['prs', 'Pull requests', '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>'],
-  ['evidence', 'Evidence', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'],
+  ['assets', 'Assets', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'],
   ['wiki', 'Wiki', '<path d="M4 4h11l5 5v11H4z"/><path d="M8 12h8M8 16h6M8 8h4"/>'],
   ['sessions', 'PM sessions', '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2-3 2M12 14h5"/>'],
 ];
-const S = { full: {}, docs: null, dq: '', dkind: '', doc: null, docv: null, docBody: '', decisions: null, sessions: null, slog: null, f: JSON.parse(localStorage.getItem('ctoteam.f') || '{}'), b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
+const S = { assets: null, ak: '', aq: '', full: {}, docs: null, dq: '', dkind: '', doc: null, docv: null, docBody: '', decisions: null, sessions: null, slog: null, f: JSON.parse(localStorage.getItem('ctoteam.f') || '{}'), b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
+if (S.view === 'evidence') S.view = 'assets';
 if (!VIEWS.some((v) => v[0] === S.view)) S.view = 'overview';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -595,28 +609,48 @@ function evidenceBlock(t) {
     ${shots.length ? `<div class="shots">${shots.slice(0, S.all[`s-${t.id}`] ? 99 : 6).map((a, i) => shotTile(t, a, set, i)).join('')}</div>${shots.length > 6 && !S.all[`s-${t.id}`] ? `<button class="more-t" data-all="s-${t.id}">Show all ${shots.length}</button>` : ''}` : ''}
     ${docs.length ? `<div class="evchips">${docs.map((a) => `<button class="evchip" data-evdoc="${t.id}:${t.artifacts.indexOf(a)}">${DOCI}<span class="kb">${catOf(a)}</span>${esc(trunc(a.label, 50))}</button>`).join('')}</div>` : ''}</div>`;
 }
-function evidenceView() {
-  const all = live();
-  const pairs = all.flatMap((t) => shotsOf(t).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || ''));
-  const set = regLb('gallery', pairs);
-  let day = '', html = '';
-  pairs.forEach(([t, a], i) => {
-    const d = dayLabel(a.at || t.updatedAt);
-    if (d !== day) { html += `${day ? '</div>' : ''}<div class="gday">${d}</div><div class="shots">`; day = d; }
-    html += shotTile(t, a, set, i, true);
+async function loadAssets() {
+  try { S.assets = await (await fetch('/api/assets')).json(); } catch { S.assets = []; }
+  render();
+}
+const AKINDS = [['', 'All assets'], ['screenshot', 'Screenshots'], ['evidence', 'Test output'], ['qa', 'QA reports'], ['design', 'Designs and mockups'], ['research', 'Research'], ['report', 'Reports and docs'], ['url', 'Links']];
+const akindOf = (a) => (a.kind === 'url' ? 'url' : isImgA(a) && a.cat !== 'mockup' && a.cat !== 'design' ? 'screenshot' : a.cat === 'mockup' ? 'design' : ['evidence', 'qa', 'design', 'research'].includes(a.cat) ? a.cat : /\bqa\b/i.test(a.label || '') ? 'qa' : /test/i.test(a.label || '') ? 'evidence' : 'report');
+const tlink = (id) => { const o = S.b.tickets.find((x) => x.id === id); return `<button class="chip" data-open="${id}" title="${esc(o?.title || '')}">${o ? sicon(o, 'sm') : ''}${id}</button>`; };
+function assetsView() {
+  if (!S.assets) { loadAssets(); return '<p class="muted">Loading…</p>'; }
+  const byId = Object.fromEntries(S.b.tickets.map((t) => [t.id, t]));
+  const q = S.aq.toLowerCase();
+  const list = S.assets.filter((a) => {
+    const t = byId[a.ticket];
+    if (!t || t.archived || !passF(t) || (S.q && !matches(t))) return false;
+    if (S.ak && akindOf(a) !== S.ak) return false;
+    return !q || `${a.label} ${a.caption || ''} ${a.ticket} ${a.ticketTitle} ${a.doc || ''}`.toLowerCase().includes(q);
   });
-  if (day) html += '</div>';
-  const docs = all.flatMap((t) => t.artifacts.filter((a) => isEvA(a) && !isImgA(a)).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || ''));
-  const missing = all.filter((t) => ['in_progress', 'qa', 'shipping'].includes(t.status) && (['feature', 'bug'].includes(t.type) || t.pr) && !t.artifacts.some(isEvA));
-  return `${missing.length ? `<section class="pnl sec"><div class="pnl-h"><h2>No evidence yet</h2><span class="sub">${missing.length}</span><span class="r">Code tickets in Build, Test or Ship with nothing attached</span></div><div class="list">${missing.map(row).join('')}</div></section>` : ''}
-    <section class="pnl" style="padding:14px 16px"><div class="pnl-h" style="padding:0 0 10px;border:0"><h2>Screenshots</h2><span class="sub">${pairs.length}</span><span class="r">Newest first · click to enlarge, arrow keys to move</span></div>${html || '<p class="muted">No screenshots yet. The team attaches them as it builds and tests.</p>'}</section>
-    ${docs.length ? `<section class="pnl sec"><div class="pnl-h"><h2>Test output and QA reports</h2><span class="sub">${docs.length}</span></div><div class="list">${docs.slice(0, S.all.evd ? 999 : 30).map(([t, a]) => `<div class="row" data-evdoc="${t.id}:${t.artifacts.indexOf(a)}" tabindex="0" role="button">${DOCI}<span class="id mono">${t.id}</span><span class="tt"><span class="t1">${esc(a.label)}</span><span class="t2">${catOf(a)} · ${esc(trunc(t.title, 80))}</span></span><span class="rt">${esc(short(a.by))}<time>${ago(a.at)}</time></span></div>`).join('')}</div>${docs.length > 30 && !S.all.evd ? '<button class="showall" data-all="evd">Show all</button>' : ''}</section>` : ''}`;
+  const counts = {}; for (const a of S.assets) { const t = byId[a.ticket]; if (t && !t.archived) counts[akindOf(a)] = (counts[akindOf(a)] || 0) + 1; }
+  const shots = list.filter((a) => akindOf(a) === 'screenshot' || (isImgA(a) && S.ak === 'design'));
+  const set = regLb('assets', shots.map((a) => [byId[a.ticket], byId[a.ticket].artifacts[a.index] || a]));
+  const rest = list.filter((a) => !shots.includes(a));
+  const missing = live().filter((t) => ['in_progress', 'qa', 'shipping'].includes(t.status) && (['feature', 'bug'].includes(t.type) || t.pr) && !t.artifacts.some(isEvA));
+  const tickets = new Set(list.map((a) => a.ticket)).size;
+  const icon = (a) => (a.kind === 'url' ? '<svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>' : isImgA(a) ? CAM : DOCI);
+  const rowA = (a) => `<div class="arow"><span class="ai">${icon(a)}</span>
+      <span class="tt"><span class="t1">${a.kind === 'url' ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.label)}</a>` : `<button class="tl al" data-evdoc="${a.ticket}:${a.index}">${esc(a.label)}</button>`}</span><span class="t2">${AKINDS.find((k) => k[0] === akindOf(a))[1].replace(/s$/, '')}${a.doc ? ` · <button class="tl" data-doc-open="${a.doc}">${a.doc}</button>` : ''}${a.caption ? ` · ${esc(trunc(a.caption, 80))}` : ''}</span></span>
+      <span class="atk">${tlink(a.ticket)}<span class="muted at-t">${esc(trunc(a.ticketTitle, 46))}</span></span>
+      <span class="alk">${a.linked.length ? a.linked.map(tlink).join('') : '<span class="muted">—</span>'}</span>
+      <span class="rt">${esc(short(a.by))}<time>${ago(a.at)}</time></span></div>`;
+  return `<div class="fbar"><label class="search" style="margin:0;width:280px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input data-keep="aq" id="aq" type="search" placeholder="Search assets, captions, tickets" value="${esc(S.aq)}"></label>
+      <select data-ak aria-label="Kind" class="${S.ak ? 'on' : ''}">${AKINDS.map(([k, l]) => `<option value="${k}" ${S.ak === k ? 'selected' : ''}>${l}${k ? ` (${counts[k] || 0})` : ` (${S.assets.length})`}</option>`).join('')}</select>
+      <span class="cnt">${list.length} asset${list.length === 1 ? '' : 's'} on ${tickets} ticket${tickets === 1 ? '' : 's'}</span></div>
+    ${missing.length && !S.ak ? `<section class="pnl sec"><div class="pnl-h"><h2>No evidence yet</h2><span class="sub">${missing.length}</span><span class="r">Code tickets in Build, Test or Ship with nothing attached</span></div><div class="list">${missing.map(row).join('')}</div></section>` : ''}
+    ${shots.length ? `<section class="pnl sec" style="padding:0 0 14px"><div class="pnl-h"><h2>Screenshots</h2><span class="sub">${shots.length}</span><span class="r">Newest first · click to enlarge, arrow keys to move</span></div><div class="shots" style="padding:12px 14px 0">${shots.slice(0, S.all.ash ? 999 : 24).map((a, i) => shotTile(byId[a.ticket], byId[a.ticket].artifacts[a.index] || a, set, i, true)).join('')}</div>${shots.length > 24 && !S.all.ash ? `<button class="showall" data-all="ash">Show all ${shots.length}</button>` : ''}</section>` : ''}
+    ${rest.length ? `<section class="pnl sec"><div class="pnl-h"><h2>Files and links</h2><span class="sub">${rest.length}</span></div><div class="ahead"><span></span><span>Asset</span><span>Ticket</span><span>Related tickets</span><span style="text-align:right">Added</span></div><div class="list">${rest.slice(0, S.all.ars ? 9999 : 60).map(rowA).join('')}</div>${rest.length > 60 && !S.all.ars ? `<button class="showall" data-all="ars">Show all ${rest.length}</button>` : ''}</section>` : ''}
+    ${!list.length ? '<section class="pnl" style="padding:22px"><p class="muted">No assets match. Screenshots, test output, reports, designs and links appear here as the team attaches them to tickets.</p></section>' : ''}`;
 }
 function latestShots() {
   const pairs = live().flatMap((t) => shotsOf(t).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || '')).slice(0, 6);
   if (!pairs.length) return '';
   const set = regLb('latest', pairs);
-  return `<section class="pnl"><div class="pnl-h"><h2>Latest screenshots</h2><span class="r"><button class="more-t" data-view="evidence">See all</button></span></div><div class="shots" style="padding:10px 12px;grid-template-columns:repeat(2,minmax(0,1fr))">${pairs.map(([t, a], i) => shotTile(t, a, set, i, true)).join('')}</div></section>`;
+  return `<section class="pnl"><div class="pnl-h"><h2>Latest screenshots</h2><span class="r"><button class="more-t" data-view="assets">See all</button></span></div><div class="shots" style="padding:10px 12px;grid-template-columns:repeat(2,minmax(0,1fr))">${pairs.map(([t, a], i) => shotTile(t, a, set, i, true)).join('')}</div></section>`;
 }
 
 /** The CI line under a ticket in Ship (or one that has a PR): a segmented bar of passed, failed and running checks. */
@@ -728,7 +762,7 @@ function render() {
   $('#vtitle').textContent = v[1];
   $('#mview').value = S.view;
   $('#vsub').textContent = `· ${S.b.project.name}`;
-  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : S.view === 'evidence' ? filterBar() + evidenceView() : S.view === 'wiki' ? wikiView() : S.view === 'sessions' ? sessionsView() : overview();
+  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : S.view === 'assets' ? filterBar() + assetsView() : S.view === 'wiki' ? wikiView() : S.view === 'sessions' ? sessionsView() : overview();
   ticketModal();
   const asks = S.b.tickets.filter((t) => !t.archived && isAsk(t)).length;
   document.title = `${asks ? `(${asks}) ` : ''}${S.b.project.name} · CTO Team`;
@@ -958,7 +992,14 @@ function ticketModal() {
 }
 
 function summaryTab(t) {
-  return evidenceBlock(t) + summaryRest(t);
+  return evidenceBlock(t) + relatedBlock(t) + summaryRest(t);
+}
+/** Parent, sub-tasks, mentions both ways, document links, shared branch or PR: everything connected to this ticket. */
+function relatedBlock(t) {
+  const rel = (S.full[t.id]?.related || []).filter((r) => !r.archived && r.why.some((w) => w !== 'sub-task'));
+  const assets = t.artifacts.length;
+  if (!rel.length) return '';
+  return `<div class="rel"><div class="h4">Related tickets · ${rel.length}</div><div class="pnl"><div class="list">${rel.map((r) => { const o = S.b.tickets.find((x) => x.id === r.id); return `<div class="row" data-open="${r.id}" tabindex="0" role="button">${o ? sicon(o) : ''}<span class="id mono">${r.id}</span><span class="tt"><span class="t1">${esc(r.title)}</span><span class="t2 why">${r.why.map((w) => `<span>${esc(w)}</span>`).join('')}</span></span><span class="rt">${o ? prChip(o) : ''}${o && o.artifacts.length ? `<span class="ev-n" title="Assets" style="display:inline-flex;gap:3px;align-items:center;font-size:11px;color:var(--ink3)">${DOCI}${o.artifacts.length}</span>` : ''}</span></div>`; }).join('')}</div></div></div>`;
 }
 function summaryRest(t) {
   const e = t.escalation, decisions = t.log.filter((l) => l.kind === 'decision').reverse(), kids = S.b.tickets.filter((x) => x.parent === t.id && !x.archived);
@@ -1173,9 +1214,9 @@ document.addEventListener('click', async (ev) => {
   if (a === 'archive') { const t = S.b.tickets.find((x) => x.id === S.open); await api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) closeT(); }
   return undefined;
 });
-document.addEventListener('change', (ev) => { if (ev.target.dataset.dkind !== undefined) { S.dkind = ev.target.value; S.doc = null; loadDocs(); return; } if (ev.target.dataset.docv !== undefined) { openDoc(S.doc.id, Number(ev.target.value)); return; } if (ev.target.dataset.f !== undefined) { S.f[ev.target.dataset.f] = ev.target.value; localStorage.setItem('ctoteam.f', JSON.stringify(S.f)); render(); return; } if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
+document.addEventListener('change', (ev) => { if (ev.target.dataset.ak !== undefined) { S.ak = ev.target.value; render(); return; } if (ev.target.dataset.dkind !== undefined) { S.dkind = ev.target.value; S.doc = null; loadDocs(); return; } if (ev.target.dataset.docv !== undefined) { openDoc(S.doc.id, Number(ev.target.value)); return; } if (ev.target.dataset.f !== undefined) { S.f[ev.target.dataset.f] = ev.target.value; localStorage.setItem('ctoteam.f', JSON.stringify(S.f)); render(); return; } if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; render(); });
-let dqT; document.addEventListener('input', (e) => { if (e.target.id === 'dq') { S.dq = e.target.value; clearTimeout(dqT); dqT = setTimeout(loadDocs, 250); } });
+let dqT; document.addEventListener('input', (e) => { if (e.target.id === 'aq') { S.aq = e.target.value; render(); return; } if (e.target.id === 'dq') { S.dq = e.target.value; clearTimeout(dqT); dqT = setTimeout(loadDocs, 250); } });
 $('#mview').addEventListener('change', (e) => { S.view = e.target.value; localStorage.setItem('ctoteam.view', S.view); render(); });
 $('#s-go').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: S.wip, openPRs: $('#s-pr').checked }); $('#m-set').classList.remove('on'); toast('Settings saved'); };
 $('#n-go').onclick = createTicket;
@@ -1214,6 +1255,7 @@ function connect() {
     Object.assign(S.b, { agents: p.agents, settings: p.settings, seq: p.seq, nextId: p.nextId, remote: p.remote });
     if (S.open && p.tickets.some((t) => t.id === S.open)) loadFull(S.open);
     if (p.events.some((x) => /^doc\./.test(x.type)) && S.view === 'wiki') loadDocs();
+    if (p.events.some((x) => x.type === 'ticket.artifact')) { S.assets = null; if (S.view === 'assets') loadAssets(); }
     if (p.events.some((x) => /^session\./.test(x.type)) && S.view === 'sessions') loadSessions();
     render();
   });
