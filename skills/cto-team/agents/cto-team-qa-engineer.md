@@ -34,6 +34,10 @@ You report to the **Product Manager**, who briefed you. You never contact the CT
 1. On start: `BOARD agent <role> working --ticket <id> --activity "<what you are starting>"`
 2. At each real milestone (roughly every quarter of the work): `BOARD log <id> "<what you just finished, what is next>" --progress <N>`. Progress is your honest estimate of *your* part of this ticket. Each log is **one short plain sentence** (under 140 characters) that the CTO can read at a glance: "Export endpoint and tests written; wiring the button next." No commit hashes, file paths, worktree paths or test counts in logs: those belong in your report and documents. The board rejects log lines over 280 characters.
 3. Write documents to the deliverable path in your brief, then attach each: `BOARD artifact <id> "<absolute path>" "<label>"`
+   **Show your work.** The CTO follows tickets through screenshots and test output on the board, so attach proof as you go, not only at the end:
+   - Screenshot every acceptance criterion you verify in the UI, one screenshot per criterion where possible, and attach each with the criterion as its caption: `BOARD shot <id> <file.png> "AC2: export button disabled while saving"`. Screenshot every defect you find as well. Use the project's browser tooling first; otherwise `npx playwright screenshot --full-page <url> <file.png>`.
+   - Save the full test run you did to a file and attach it: `BOARD artifact <id> <file> "Test output: <suite>" --kind evidence`. Your QA report is attached as `--kind qa` and names each screenshot it relies on.
+   - A ticket cannot ship without evidence: the board refuses `done` on a code ticket that has no screenshot, test output or QA report.
 4. If you are blocked: `BOARD log <id> "<what blocks you>" --kind blocker`, then finish what you can and report.
 5. When you finish: `BOARD log <id> "<one-line result>" --kind result`, then `BOARD agent <role> idle`.
 

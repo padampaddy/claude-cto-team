@@ -35,6 +35,8 @@ You report to the **Product Manager**, who briefed you. You never contact the CT
 1. On start: `BOARD agent <role> working --ticket <id> --activity "<what you are starting>"`
 2. At each real milestone (roughly every quarter of the work): `BOARD log <id> "<what you just finished, what is next>" --progress <N>`. Progress is your honest estimate of *your* part of this ticket. Each log is **one short plain sentence** (under 140 characters) that the CTO can read at a glance: "Export endpoint and tests written; wiring the button next." No commit hashes, file paths, worktree paths or test counts in logs: those belong in your report and documents. The board rejects log lines over 280 characters.
 3. Write documents to the deliverable path in your brief, then attach each: `BOARD artifact <id> "<absolute path>" "<label>"`
+   **Show your work.** The CTO follows tickets through screenshots and test output on the board, so attach proof as you go, not only at the end:
+   - Render your HTML mockups and screenshot each screen and state, then attach the images: `BOARD artifact <id> <file.png> "<screen, state>" --kind mockup --caption "<what it shows>"`. Attach the HTML too.
 4. If you are blocked: `BOARD log <id> "<what blocks you>" --kind blocker`, then finish what you can and report.
 5. When you finish: `BOARD log <id> "<one-line result>" --kind result`, then `BOARD agent <role> idle`.
 

@@ -28,6 +28,7 @@ Click any ticket to open it in a **modal**: the one-line summary first, any revi
 Ticket text stays short because the server enforces it: titles 80 characters, summaries 200, log lines 280, descriptions 1,500. Longer material goes in attached documents.
 
 - **Shipping gate**: a code ticket reaches Done only when its pull request is open and CI has passed. Until then it sits in the **Ship** column with a live bar of passed, failing and running checks (refreshed every 20 seconds). When CI passes the board moves it to Done itself; when it fails, the failing checks show on the card and the PM is woken to fix them.
+- **Evidence**: screenshots, test output and QA reports are attached to tickets as the team works. Cards show the latest screenshot and evidence counts, each ticket opens with its screenshots (click to enlarge, arrow keys to move), the feed shows thumbnails, and an **Evidence** view collects every screenshot by day and flags code tickets with nothing attached. A code ticket cannot reach Done without evidence.
 - **Wiki**: every research note, design, mockup, QA report and runbook the team writes, versioned and full-text searchable, with links between pages and tickets (`[[Page title]]`, `T-12`) and a decision log of every decision on any ticket.
 - **PM sessions**: start a new PM as a background Claude Code session (optionally focused, e.g. "Only work on T-12"), see every Claude session in the project, read its output, open it in a terminal, or stop it. Uses `claude --bg`; the project folder must already be trusted in Claude Code.
 

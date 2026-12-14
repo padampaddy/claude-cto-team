@@ -1,6 +1,6 @@
 {
   "name": "cto-team",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "An autonomous AI product-engineering team (PM, Market Researcher, Systems Architect, UI/UX Designer, Full-Stack Developer, QA) that works tickets from a live local kanban board, escalating only major decisions to you, the CTO.",
   "author": {
     "name": "padampaddy"

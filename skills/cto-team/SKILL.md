@@ -89,6 +89,19 @@ Write the BOARD line with absolute paths so it works from any folder, including 
 - Pass the architect's plan and the designer's spec as absolute paths, and record the branch on the ticket (`BOARD update <id> --branch ...`).
 - For QA and any rework, give the worktree path from the developer's report; a new agent works there by `cd`-ing into it.
 
+## 4a. Evidence: the CTO sees the work, not just hears about it
+
+The CTO follows progress through what is attached to tickets. Every brief to the developer, QA and designer ends with:
+
+```
+EVIDENCE: attach as you go. UI changes: screenshots of each changed screen and state (BOARD shot <id> <png> "<what it shows>").
+Tests: save the run to a file and attach it (--kind evidence). QA: one screenshot per acceptance criterion, plus the report (--kind qa).
+```
+
+- Tell them how this project takes screenshots: its own browser skill or scripts if CLAUDE.md names one, otherwise Playwright (`npx playwright screenshot --full-page <url> <file.png>`) against the dev server.
+- Screenshots appear on the ticket's card, at the top of the ticket, in the feed and in the board's Evidence gallery. A card in Build, Test or Ship with nothing attached is flagged "No evidence yet".
+- In the pull request body, list the evidence under **How it was verified** (what each screenshot shows), so the reviewer sees it too.
+
 ## 4b. The wiki: the team's memory
 
 Everything the team writes is kept in the board's wiki (SQLite plus versioned files in `.cto-team/`): research, designs, mockups, QA reports, runbooks and wiki pages. Every save is a new version, and everything is searchable.
@@ -110,7 +123,7 @@ When QA passes, you ship the branch as a pull request yourself. (Skip only if th
 6. If CI fails, `BOARD wait` wakes you with "CI failed on #n: <checks>". Read the failing log (`gh pr checks <url>`, `gh run view <id> --log-failed`), move the ticket back to In Progress, and brief the developer with the failure. When the fix is pushed to the same branch, call `BOARD done` again. A failure that also fails on the base branch is noted in the PR and waived: `BOARD done <id> "..." --waive "<check> also fails on <base>: <run url>"`.
 
 **Definition of done** (you check each one):
-1. QA's report proves every acceptance criterion with evidence. "Looks good" is not evidence.
+1. QA's report proves every acceptance criterion with evidence attached to the ticket: **screenshots** of each criterion in the UI (`BOARD shot`), the **test output** (`--kind evidence`), and the report itself (`--kind qa`). "Looks good" is not evidence. The board refuses `done` on a code ticket with none of these.
 2. You read the diff (`git -C <worktree> diff <base>...HEAD --stat`, then the important hunks): in scope, matches the design, has tests.
 3. The pull request is open (ready for review, not draft), attached to the ticket, and CI has finished and passed. **The board enforces this**: a feature or bug ticket, or any ticket with a branch, cannot reach Done without an attached PR whose checks passed; it waits in Shipping until they do.
 4. Deliverables are attached as artifacts.
@@ -212,6 +225,7 @@ review <id> "<what>" --reasons "Data change: ..|Significant: .." --links "<doc>|
 docs [--kind k] [--ticket id]   doc search "<words>"   doc show <D-n>   decisions
 doc new "<title>" --file <path> [--kind wiki|research|design|mockup|qa|runbook|report] [--ticket id]   doc update <D-n> --file <path> --note ".."
 done <id> "<summary>" [--waive "<why>"]   (code tickets wait in Shipping until CI passes)
+shot <id> <png> "<what it shows>"   artifact <id> <path> "<label>" [--kind evidence|qa|mockup|..] [--caption ..]
 progress <id> <N> "<msg>"   artifact <id> <path> "<label>"   agent <role> working|idle|blocked [--ticket id] [--activity ..]
 escalate <id> "<q>" --context .. --options "A|B" --recommend ..   answer <id> "<text>" [--approve|--changes]   done <id> "<summary>"   archive <id>
 ```

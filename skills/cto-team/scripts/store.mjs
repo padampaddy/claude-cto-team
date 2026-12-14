@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS doc_links_dst ON doc_links (dst);
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5 (doc UNINDEXED, title, body, tokenize = 'porter unicode61');
 `;
 
-export const DOC_KINDS = ['wiki', 'research', 'design', 'mockup', 'qa', 'runbook', 'decision', 'report', 'other'];
+export const DOC_KINDS = ['wiki', 'research', 'design', 'mockup', 'screenshot', 'evidence', 'qa', 'runbook', 'decision', 'report', 'other'];
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.html', '.htm', '.svg', '.json', '.csv', '.log']);
 const MAX_DOC_BYTES = 8 * 1024 * 1024;
 

@@ -317,8 +317,13 @@ function logTicket(id, body) {
   return t;
 }
 
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+/** Evidence is what proves the work: screenshots, test and CI output, QA reports. */
+const EVIDENCE_KINDS = new Set(['screenshot', 'evidence', 'qa']);
 function kindFor(label, file) {
   const s = `${label} ${file}`.toLowerCase();
+  if (IMAGE_EXT.test(file) && !/mockup|wireframe|design/.test(label.toLowerCase())) return 'screenshot';
+  if (/\.(log|txt|out)$/.test(file) && /test|ci\b|output|run|lint|check|coverage/.test(s)) return 'evidence';
   if (/\bqa\b|test report/.test(s)) return 'qa';
   if (/research|market|competitor/.test(s)) return 'research';
   if (/mockup|\.html?$|\.svg$|\.png$|\.jpe?g$/.test(s)) return 'mockup';
@@ -348,7 +353,7 @@ function addArtifact(id, body) {
   const isUrl = /^https?:\/\//i.test(raw);
   if (isUrl) {
     const label = str(body.label, 200).trim() || raw;
-    if (!t.artifacts.some((a) => a.path === raw)) t.artifacts.push({ label, path: raw, kind: 'url', by: actor, at: nowIso() });
+    if (!t.artifacts.some((a) => a.path === raw)) t.artifacts.push({ label, path: raw, kind: 'url', cat: oneOf(body.kind, DOC_KINDS, 'other'), caption: str(body.caption, 200), stage: t.status, by: actor, at: nowIso() });
     addLog(t, actor, 'artifact', `Attached ${label}`);
     emit('ticket.artifact', actor, t.id, label);
     return t;
@@ -360,11 +365,12 @@ function addArtifact(id, body) {
   if (docId) ({ unchanged } = store.addVersion(docId, { buf: src.buf, ext: src.ext, by: actor, note: str(body.note, 300), source: src.abs }));
   else docId = store.createDoc({ title: label, kind: oneOf(body.kind, DOC_KINDS, kindFor(label, src.abs)), ticket: t.id, by: actor, buf: src.buf, ext: src.ext, source: src.abs }).id;
   const existing = t.artifacts.find((a) => a.doc === docId || a.path === src.abs);
-  if (existing) Object.assign(existing, { label, doc: docId, path: src.abs, kind: 'file' });
-  else t.artifacts.push({ label, path: src.abs, kind: 'file', doc: docId, by: actor, at: nowIso() });
+  const cat = store.getDoc(docId).kind, caption = str(body.caption, 200).trim();
+  if (existing) Object.assign(existing, { label, doc: docId, path: src.abs, kind: 'file', cat, ext: src.ext, stage: t.status, at: nowIso(), by: actor, ...(caption ? { caption } : {}) });
+  else t.artifacts.push({ label, path: src.abs, kind: 'file', doc: docId, cat, ext: src.ext, caption, stage: t.status, by: actor, at: nowIso() });
   const v = store.getDoc(docId).version;
   addLog(t, actor, 'artifact', unchanged ? `Re-attached ${label} (no changes)` : `${v > 1 ? 'Updated' : 'Attached'} ${label}${v > 1 ? ` (version ${v})` : ''}`);
-  emit('ticket.artifact', actor, t.id, label, { doc: docId });
+  emit('ticket.artifact', actor, t.id, label, { doc: docId, cat, ext: src.ext });
   return t;
 }
 
@@ -547,12 +553,14 @@ function shipState(t) {
   if (!c.total) return Date.now() - Date.parse(p.attachedAt || p.checkedAt) > NO_CHECKS_GRACE_MS ? 'passed' : 'running';
   return 'passed';
 }
+const isEvidence = (a) => EVIDENCE_KINDS.has(a.cat) || (a.kind === 'file' && (IMAGE_EXT.test(a.path) || /\bqa\b|test/i.test(a.label)));
 function shipGate(t, body, actor, changes) {
   if (body.status === 'shipping' && !t.pr) bad(`${t.id} has no pull request. Attach it first: BOARD pr ${t.id} <url>`);
   if (body.status === 'shipping') { t.ship = { pending: true, requestedAt: nowIso(), by: actor, notified: null }; return 'shipping'; }
   const waive = str(body.waive, 200).trim();
   if (actor === 'cto' || !needsShip(t)) return 'done';
   if (waive) { t.ship = { ...(t.ship || {}), waived: waive, pending: false }; changes.push(`CI gate waived: ${waive}`); return 'done'; }
+  if (!t.artifacts.some(isEvidence)) bad(`${t.id} has no evidence attached. Attach proof the work is done: screenshots of the change (BOARD shot ${t.id} <file.png> "<what it shows>"), test or CI output, or QA's report (BOARD artifact ${t.id} <file> "<label>"). If it cannot have any: --waive "<why>"`);
   const st = shipState(t);
   if (st === 'nopr') bad(`${t.id} is a code ticket with no pull request. Open it and attach it (BOARD pr ${t.id} <url>); the ticket then moves to Shipping and to Done when CI passes. For a ticket with no code, use: BOARD done ${t.id} "..." --waive "<why there is no PR>"`);
   if (st === 'closed') bad(`Pull request #${t.pr.number} is closed. Reopen it or attach a new one.`);
@@ -982,6 +990,14 @@ function listen(port, triesLeft) {
         const src = readDocSource(a.path);
         a.doc = store.findDocBySource(src.abs, t.id) || store.createDoc({ title: a.label, kind: kindFor(a.label, src.abs), ticket: t.id, by: a.by || 'pm', buf: src.buf, ext: src.ext, source: src.abs }).id;
       } catch { /* file gone or outside the project: keep the path */ }
+    }
+    // Deliverables from before 1.7 carry no category: take it from the document, and treat image files as screenshots.
+    for (const t of board.tickets) for (const a of t.artifacts) {
+      if (a.cat || !a.doc) continue;
+      const d = store.getDoc(a.doc);
+      if (!d) continue;
+      a.ext = d.ext;
+      a.cat = IMAGE_EXT.test(d.ext) && d.kind === 'mockup' && !/mockup|wireframe|design/i.test(a.label) ? 'screenshot' : d.kind;
     }
     save();
     startTunnel();

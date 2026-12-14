@@ -228,6 +228,34 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .shipbox h4 .r { margin-left: auto; font-weight: 400; color: var(--ink3); }
 .shipbox ul { margin: 6px 0 0 16px; font-size: 12px; color: var(--red); }
 .shipbox p { font-size: 12px; color: var(--ink2); }
+.kthumb { display: block; width: calc(100% + 20px); margin: -8px -10px 8px; height: 92px; object-fit: cover; object-position: top; border-bottom: 1px solid var(--line2); border-radius: 7px 7px 0 0; background: var(--hover); }
+.kfoot { display: flex; gap: 10px; align-items: center; margin-top: 7px; font-size: 11px; color: var(--ink3); }
+.kfoot .ev-n { display: inline-flex; gap: 3px; align-items: center; }
+.kfoot .ev-n svg { width: 12px; height: 12px; }
+.kfoot .ev-n.none { color: var(--amber); }
+.klast { font-size: 11.5px; color: var(--ink3); margin-top: 5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.shot { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); cursor: zoom-in; text-align: left; padding: 0; font: inherit; color: inherit; display: flex; flex-direction: column; }
+.shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; background: var(--hover); display: block; }
+.shot .cap { padding: 6px 8px 7px; font-size: 12px; line-height: 1.35; }
+.shot .cap small { display: block; color: var(--ink3); font-size: 11px; margin-top: 2px; }
+.shot:hover { border-color: var(--accent); }
+.evchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.evchip { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; background: var(--panel); cursor: pointer; color: var(--ink); }
+.evchip .kb { font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .03em; }
+.evwarn { font-size: 12px; color: var(--amber); }
+.lb { position: fixed; inset: 0; z-index: 40; background: #000000d9; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px 64px; }
+.lb.on { display: flex; }
+.lb img { max-width: 100%; max-height: calc(100vh - 140px); border-radius: 6px; background: #fff; }
+.lb .lbc { color: #eee; font-size: 13px; margin-top: 12px; text-align: center; max-width: 900px; }
+.lb .lbc small { display: block; color: #aaa; font-size: 12px; margin-top: 3px; }
+.lb .lbc a, .lb .lbc button.tl { color: #9fb3ff; }
+.lb .nav { position: absolute; top: 50%; transform: translateY(-50%); background: #ffffff1f; color: #fff; border: 0; border-radius: 50%; width: 40px; height: 40px; font-size: 20px; cursor: pointer; }
+.lb .nav.p { left: 14px; } .lb .nav.n { right: 14px; }
+.lb .lx { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
+.fthumb { display: block; margin-top: 5px; width: 120px; height: 68px; object-fit: cover; object-position: top; border-radius: 4px; border: 1px solid var(--line); cursor: zoom-in; }
+.gday { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 16px 0 8px; }
+.gday:first-child { margin-top: 0; }
 .pbar { height: 3px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--accent); }
 
@@ -411,13 +439,14 @@ pre.logs { margin: 0; padding: 12px 14px; max-height: 60vh; overflow: auto; font
     <div class="side-foot" style="margin-top:0"><span class="dot" id="livedot"></span><span id="livet">Connecting</span><button data-act="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button></div>
   </aside>
   <section class="main">
-    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option><option value="wiki">Wiki</option><option value="sessions">PM sessions</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
+    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option><option value="evidence">Evidence</option><option value="wiki">Wiki</option><option value="sessions">PM sessions</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
       <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search tickets" aria-label="Search tickets"><kbd>/</kbd></label><button class="btn mobile" data-act="new" aria-label="New ticket">New</button>
     </header>
     <div class="scroll" data-scroll="main"><div class="content" id="page"><p class="muted">Loading…</p></div></div>
   </section>
 </div>
 
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot"></div>
 <div class="ov" id="ticket"><div class="dlg" role="dialog" aria-modal="true" aria-label="Ticket" id="tdlg"></div></div>
 
 <div class="ov" id="m-new"><div class="dlg sm" role="dialog" aria-modal="true" aria-labelledby="mn-h">
@@ -458,6 +487,7 @@ const VIEWS = [
   ['overview', 'Overview', '<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>'],
   ['board', 'Board', '<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>'],
   ['prs', 'Pull requests', '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>'],
+  ['evidence', 'Evidence', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'],
   ['wiki', 'Wiki', '<path d="M4 4h11l5 5v11H4z"/><path d="M8 12h8M8 16h6M8 8h4"/>'],
   ['sessions', 'PM sessions', '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2-3 2M12 14h5"/>'],
 ];
@@ -528,6 +558,67 @@ function prChip(t) {
   const st = prState(t.pr), ck = ckState(t.pr.checks);
   return `<a class="pr ${st}" href="${esc(t.pr.url)}" target="_blank" rel="noopener" title="${esc(`${st} · ${ckText(t.pr.checks)}`)}">${ck !== 'none' && st === 'open' ? `<i class="ck ${ck}"></i>` : ''}#${t.pr.number}${st === 'merged' ? ' merged' : st === 'draft' ? ' draft' : ''}</a>`;
 }
+// ---------- evidence: screenshots, test output and QA reports attached to tickets
+const IMG = /\.(png|jpe?g|gif|webp)$/i;
+const CAT = { screenshot: 'Screenshot', evidence: 'Test output', qa: 'QA report', design: 'Design', mockup: 'Mockup', research: 'Research', report: 'Report', runbook: 'Runbook', wiki: 'Wiki', decision: 'Decision', other: 'File' };
+const artUrl = (t, a) => (a.doc ? `/api/docs/${a.doc}/raw` : `/api/tickets/${t.id}/artifacts/${t.artifacts.indexOf(a)}`);
+const catOf = (a) => CAT[a.cat] || (/\bqa\b/i.test(a.label || '') ? 'QA report' : /test/i.test(a.label || '') ? 'Test output' : 'File');
+const isImgA = (a) => a.kind === 'file' && IMG.test(a.ext || a.path || '');
+const isEvA = (a) => ['screenshot', 'evidence', 'qa'].includes(a.cat) || isImgA(a) || /\bqa\b|test/i.test(a.label || '');
+const shotsOf = (t) => t.artifacts.filter(isImgA).slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+const CAM = '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M9 6l1.5-2h3L15 6"/></svg>';
+const DOCI = '<svg class="i" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>';
+const stageName = (st) => (STAGES.find((x) => x.id === st) || { label: st || '' }).label;
+function shotTile(t, a, list, i, withTicket) {
+  return `<button class="shot" data-lb="${i}" data-lbset="${list}"><img loading="lazy" src="${artUrl(t, a)}" alt="${esc(a.caption || a.label)}"><span class="cap">${esc(trunc(a.caption || a.label, 90))}<small>${withTicket ? `${t.id} · ` : ''}${esc(short(a.by))}${a.stage ? ` · ${stageName(a.stage)}` : ''} · ${ago(a.at)}</small></span></button>`;
+}
+/** Lightbox sets are registered by name so a click can open the right list at the right index. */
+const LB = {};
+function openLb(set, i) { S.lb = { set, i: Number(i) }; drawLb(); }
+function drawLb() {
+  const el = $('#lb'), L = S.lb && LB[S.lb.set];
+  if (!L || !L.length) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  const n = L.length, i = ((S.lb.i % n) + n) % n, x = L[i];
+  S.lb.i = i;
+  el.innerHTML = `<button class="lx" data-lbx aria-label="Close">×</button>${n > 1 ? '<button class="nav p" data-lbm="-1" aria-label="Previous">‹</button><button class="nav n" data-lbm="1" aria-label="Next">›</button>' : ''}
+    <img src="${x.url}" alt="${esc(x.caption)}"><div class="lbc">${esc(x.caption)}<small>${x.t.id} · ${esc(trunc(x.t.title, 70))} · ${esc(short(x.a.by))}${x.a.stage ? ` during ${stageName(x.a.stage)}` : ''} · ${ago(x.a.at)} ago · ${i + 1} of ${n} · <a href="${x.url}" target="_blank" rel="noopener">Open full size</a> · <button class="tl" data-lbopen="${x.t.id}">Open ticket</button></small></div>`;
+  el.classList.add('on');
+}
+const regLb = (name, pairs) => { LB[name] = pairs.map(([t, a]) => ({ t, a, url: artUrl(t, a), caption: a.caption || a.label })); return name; };
+/** The evidence block at the top of a ticket's summary: screenshots first, then reports and test output. */
+function evidenceBlock(t) {
+  const shots = shotsOf(t), docs = t.artifacts.filter((a) => isEvA(a) && !isImgA(a));
+  const code = ['feature', 'bug'].includes(t.type) || t.branch || t.pr;
+  if (!shots.length && !docs.length) return code && !['backlog', 'planning'].includes(t.status) ? '<div><div class="h4">Evidence</div><p class="evwarn">No screenshots or test output yet. The team attaches them before the ticket can ship.</p></div>' : '';
+  const set = regLb(`t-${t.id}`, shots.map((a) => [t, a]));
+  return `<div><div class="h4">Evidence · ${shots.length} screenshot${shots.length === 1 ? '' : 's'}${docs.length ? `, ${docs.length} report${docs.length === 1 ? '' : 's'}` : ''}</div>
+    ${shots.length ? `<div class="shots">${shots.slice(0, S.all[`s-${t.id}`] ? 99 : 6).map((a, i) => shotTile(t, a, set, i)).join('')}</div>${shots.length > 6 && !S.all[`s-${t.id}`] ? `<button class="more-t" data-all="s-${t.id}">Show all ${shots.length}</button>` : ''}` : ''}
+    ${docs.length ? `<div class="evchips">${docs.map((a) => `<button class="evchip" data-evdoc="${t.id}:${t.artifacts.indexOf(a)}">${DOCI}<span class="kb">${catOf(a)}</span>${esc(trunc(a.label, 50))}</button>`).join('')}</div>` : ''}</div>`;
+}
+function evidenceView() {
+  const all = live();
+  const pairs = all.flatMap((t) => shotsOf(t).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || ''));
+  const set = regLb('gallery', pairs);
+  let day = '', html = '';
+  pairs.forEach(([t, a], i) => {
+    const d = dayLabel(a.at || t.updatedAt);
+    if (d !== day) { html += `${day ? '</div>' : ''}<div class="gday">${d}</div><div class="shots">`; day = d; }
+    html += shotTile(t, a, set, i, true);
+  });
+  if (day) html += '</div>';
+  const docs = all.flatMap((t) => t.artifacts.filter((a) => isEvA(a) && !isImgA(a)).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || ''));
+  const missing = all.filter((t) => ['in_progress', 'qa', 'shipping'].includes(t.status) && (['feature', 'bug'].includes(t.type) || t.pr) && !t.artifacts.some(isEvA));
+  return `${missing.length ? `<section class="pnl sec"><div class="pnl-h"><h2>No evidence yet</h2><span class="sub">${missing.length}</span><span class="r">Code tickets in Build, Test or Ship with nothing attached</span></div><div class="list">${missing.map(row).join('')}</div></section>` : ''}
+    <section class="pnl" style="padding:14px 16px"><div class="pnl-h" style="padding:0 0 10px;border:0"><h2>Screenshots</h2><span class="sub">${pairs.length}</span><span class="r">Newest first · click to enlarge, arrow keys to move</span></div>${html || '<p class="muted">No screenshots yet. The team attaches them as it builds and tests.</p>'}</section>
+    ${docs.length ? `<section class="pnl sec"><div class="pnl-h"><h2>Test output and QA reports</h2><span class="sub">${docs.length}</span></div><div class="list">${docs.slice(0, S.all.evd ? 999 : 30).map(([t, a]) => `<div class="row" data-evdoc="${t.id}:${t.artifacts.indexOf(a)}" tabindex="0" role="button">${DOCI}<span class="id mono">${t.id}</span><span class="tt"><span class="t1">${esc(a.label)}</span><span class="t2">${catOf(a)} · ${esc(trunc(t.title, 80))}</span></span><span class="rt">${esc(short(a.by))}<time>${ago(a.at)}</time></span></div>`).join('')}</div>${docs.length > 30 && !S.all.evd ? '<button class="showall" data-all="evd">Show all</button>' : ''}</section>` : ''}`;
+}
+function latestShots() {
+  const pairs = live().flatMap((t) => shotsOf(t).map((a) => [t, a])).sort((x, y) => (y[1].at || '').localeCompare(x[1].at || '')).slice(0, 6);
+  if (!pairs.length) return '';
+  const set = regLb('latest', pairs);
+  return `<section class="pnl"><div class="pnl-h"><h2>Latest screenshots</h2><span class="r"><button class="more-t" data-view="evidence">See all</button></span></div><div class="shots" style="padding:10px 12px;grid-template-columns:repeat(2,minmax(0,1fr))">${pairs.map(([t, a], i) => shotTile(t, a, set, i, true)).join('')}</div></section>`;
+}
+
 /** The CI line under a ticket in Ship (or one that has a PR): a segmented bar of passed, failed and running checks. */
 function ciLine(t) {
   const p = t.pr; if (!p) return '';
@@ -637,7 +728,7 @@ function render() {
   $('#vtitle').textContent = v[1];
   $('#mview').value = S.view;
   $('#vsub').textContent = `· ${S.b.project.name}`;
-  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : S.view === 'wiki' ? wikiView() : S.view === 'sessions' ? sessionsView() : overview();
+  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : S.view === 'evidence' ? filterBar() + evidenceView() : S.view === 'wiki' ? wikiView() : S.view === 'sessions' ? sessionsView() : overview();
   ticketModal();
   const asks = S.b.tickets.filter((t) => !t.archived && isAsk(t)).length;
   document.title = `${asks ? `(${asks}) ` : ''}${S.b.project.name} · CTO Team`;
@@ -695,7 +786,7 @@ function overview() {
     ${sect('prs', 'Pull requests', 'Refreshed from GitHub every minute (every 20 s while shipping)', [...openPrs, ...unshipped], prRow, 6)}
     ${sect('queued', 'Queued', 'Highest priority first', queued, row, 6)}
     ${sect('done', 'Done', '', done, row, 6)}`;
-  return `<div class="grid"><div>${main}</div><div>${activityChart()}${feed()}</div></div>`;
+  return `<div class="grid"><div>${main}</div><div>${latestShots()}${activityChart()}${feed()}</div></div>`;
 }
 
 function pipeline(all) {
@@ -761,7 +852,11 @@ function feedLine(e) {
     case 'ticket.created': return `${who} added ${t} ${m}`;
     case 'ticket.log': return `${who} ${e.kind === 'decision' ? 'decided on' : e.kind === 'result' ? 'finished' : e.kind === 'blocker' ? 'is blocked on' : 'updated'} ${t}: ${m}`;
     case 'ticket.updated': { const mv = e.message.match(/moved .*? → ([^,—]+)/); return mv ? `${who} moved ${t} to ${esc(mv[1].trim())}` : e.actor === 'cto' ? `${who} changed ${t}` : null; }
-    case 'ticket.artifact': return `${who} attached ${m} to ${t}`;
+    case 'ticket.artifact': {
+      const tk = S.b.tickets.find((x) => x.id === e.ticket), a = tk && e.doc && tk.artifacts.find((x) => x.doc === e.doc);
+      const img = a && isImgA(a) ? `<img class="fthumb" loading="lazy" src="${artUrl(tk, a)}" alt="" data-lb="0" data-lbset="${regLb(`f-${e.seq}`, [[tk, a]])}">` : '';
+      return `${who} attached ${a?.cat === 'screenshot' ? 'a screenshot' : ''} ${m} to ${t}${img}`;
+    }
     case 'ticket.pr': return `${who} opened a pull request for ${t}`;
     case 'pr.merged': return `Pull request ${m} on ${t}`;
     case 'ticket.shipped': return `CI passed on ${t}; it is done`;
@@ -786,12 +881,17 @@ function emptyState() {
 // ---------- board + PR views
 function kcard(t, cto) {
   const people = busy(t), who = people.length ? people : t.assignee && !['done', 'backlog'].includes(t.status) && !cto ? [t.assignee] : [];
-  return `<div class="kcard" data-open="${t.id}" tabindex="0" role="button">
+  const shot = !cto && shotsOf(t)[0], nShots = shotsOf(t).length, nDocs = t.artifacts.filter((a) => !isImgA(a)).length;
+  const flight = ['planning', 'design', 'in_progress', 'qa', 'shipping'].includes(t.status), last = flight && !cto ? (realLog(t) || {}).message : '';
+  const needEv = ['in_progress', 'qa', 'shipping'].includes(t.status) && (['feature', 'bug'].includes(t.type) || t.pr) && !t.artifacts.some(isEvA);
+  return `<div class="kcard" data-open="${t.id}" tabindex="0" role="button">${shot ? `<img class="kthumb" loading="lazy" src="${artUrl(t, shot)}" alt="${esc(shot.caption || shot.label)}">` : ''}
     <div class="m">${sicon(t, 'sm')}<span class="mono">${t.id}</span>${t.type !== 'feature' ? `<span class="ty ${t.type}">${TYPES[t.type]}</span>` : ''}${t.priority < 'P2' ? `<span class="prio ${t.priority.toLowerCase()}">${PRIO[t.priority]}</span>` : ''}<span class="r">${prChip(t)}${who.length ? `<span class="avs">${who.map(av).join('')}</span>` : ''}</span></div>
     <div class="t">${esc(t.title)}</div>
     ${cto ? `<div class="kq"><span class="tag ${isReview(t) ? 'rev' : 'q'}">${isReview(t) ? 'Review' : 'Decide'}</span> ${esc(t.escalation.question)}</div>` : ''}
     ${['planning', 'design', 'in_progress', 'qa'].includes(t.status) && t.progress ? `<div class="pbar"><i style="width:${t.progress}%"></i></div>` : ''}
     ${t.status === 'shipping' || (t.pr && t.status !== 'done' && !cto) ? ciLine(t) : ''}
+    ${last ? `<div class="klast">${esc(short((realLog(t) || {}).actor))}: ${esc(trunc(last, 120))}</div>` : ''}
+    ${!cto && (nShots || nDocs || needEv) ? `<div class="kfoot">${nShots ? `<span class="ev-n" title="Screenshots">${CAM}${nShots}</span>` : ''}${nDocs ? `<span class="ev-n" title="Documents">${DOCI}${nDocs}</span>` : ''}${needEv ? '<span class="ev-n none">No evidence yet</span>' : ''}<span style="margin-left:auto">${ago(t.updatedAt)}</span></div>` : ''}
   </div>`;
 }
 function board() {
@@ -858,6 +958,9 @@ function ticketModal() {
 }
 
 function summaryTab(t) {
+  return evidenceBlock(t) + summaryRest(t);
+}
+function summaryRest(t) {
   const e = t.escalation, decisions = t.log.filter((l) => l.kind === 'decision').reverse(), kids = S.b.tickets.filter((x) => x.parent === t.id && !x.archived);
   const allD = S.all[`d-${t.id}`];
   return `
@@ -865,7 +968,7 @@ function summaryTab(t) {
     ${e && !isAsk(t) ? `<div><div class="h4">${isReview(t) ? 'Your review' : 'Your decision'} · ${ago(e.answeredAt || e.askedAt)} ago</div><div class="box"><div class="muted clamp">${esc(e.question)}</div><b>${esc(e.answer || 'Withdrawn by the PM')}</b></div></div>` : ''}
     ${kids.length ? `<div><div class="h4">Sub-tasks · ${kids.filter((k) => k.status === 'done').length} of ${kids.length} done</div><div class="pnl"><div class="list">${kids.map(row).join('')}</div></div></div>` : ''}
     ${decisions.length ? `<div><div class="h4">Decisions · ${decisions.length}</div><div class="dec">${decisions.slice(0, allD ? 99 : 3).map((d) => `<div>${esc(trunc(d.message.replace(/^(PM |CTO )?decision:\s*/i, ''), allD ? 600 : 200))}<time>${esc(short(d.actor))} · ${ago(d.at)}</time></div>`).join('')}</div>${decisions.length > 3 && !allD ? `<button class="more-t" data-all="d-${t.id}">Show all ${decisions.length}</button>` : ''}</div>` : ''}
-    ${!t.acceptance.length && !decisions.length && !kids.length ? '<p class="muted">Nothing here yet. The full brief has the details.</p>' : ''}`;
+    ${!t.acceptance.length && !decisions.length && !kids.length && !t.artifacts.length ? '<p class="muted">Nothing here yet. The full brief has the details.</p>' : ''}`;
 }
 
 function ctxBlock(t) {
@@ -902,7 +1005,7 @@ function filesTab(t) {
   if (!t.artifacts.length) return '<p class="muted">No deliverables yet.</p>';
   return `<div class="files">${t.artifacts.map((a, n) => {
     const k = `${t.id}:${n}`;
-    return `<div class="file"><button class="file-h" data-file="${k}" aria-expanded="${!!S.files[k]}">${CHEV}${FILE}<span>${esc(a.label)}</span><span class="fm">${a.doc ? `${a.doc} · ` : ''}${esc(short(a.by))} · ${ago(a.at)}</span></button>
+    return `<div class="file"><button class="file-h" data-file="${k}" aria-expanded="${!!S.files[k]}">${CHEV}${FILE}<span>${esc(a.label)}</span><span class="fm">${a.cat ? `${CAT[a.cat] || a.cat} · ` : ''}${a.doc ? `${a.doc} · ` : ''}${esc(short(a.by))} · ${ago(a.at)}</span></button>
       ${S.files[k] ? `<div class="file-b">${a.doc ? `<p style="margin-bottom:8px"><button class="tl" data-doc-open="${a.doc}">Open in the wiki</button></p>` : ''}${S.prev[k] || '<p class="muted">Loading…</p>'}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
@@ -1020,11 +1123,17 @@ async function review(id, decision) {
 
 document.addEventListener('click', async (ev) => {
   if (ev.target.closest('a[href]')) return;
+  if (ev.target.id === 'lb') { S.lb = null; return drawLb(); }
   if (ev.target.id === 'ticket') return closeT();
   if (ev.target.classList.contains('ov')) { ev.target.classList.remove('on'); return; }
-  const el = ev.target.closest('[data-doc-open],[data-slogs],[data-sopen],[data-sstop],[data-open],[data-act],[data-view],[data-choose],[data-answer],[data-review],[data-doc],[data-tab],[data-file],[data-close],[data-all],[data-more],[data-type],[data-prio],[data-wip]');
+  const el = ev.target.closest('[data-lb],[data-lbm],[data-lbx],[data-lbopen],[data-evdoc],[data-doc-open],[data-slogs],[data-sopen],[data-sstop],[data-open],[data-act],[data-view],[data-choose],[data-answer],[data-review],[data-doc],[data-tab],[data-file],[data-close],[data-all],[data-more],[data-type],[data-prio],[data-wip]');
   if (!el) return;
   const d = el.dataset;
+  if (d.lb !== undefined) { ev.stopPropagation(); return openLb(d.lbset, d.lb); }
+  if (d.lbm) { S.lb.i += Number(d.lbm); return drawLb(); }
+  if (d.lbx !== undefined) { S.lb = null; return drawLb(); }
+  if (d.lbopen) { S.lb = null; drawLb(); return openT(d.lbopen); }
+  if (d.evdoc) { const [id, n] = d.evdoc.split(':'); S.open = id; S.tab = 'files'; S.files[`${id}:${n}`] = true; loadFull(id); loadFile(`${id}:${n}`); return render(); }
   if (d.docOpen) return openDoc(d.docOpen);
   if (d.slogs) { S.slog = { id: d.slogs, text: 'Loading…' }; render(); const r = await fetch(`/api/sessions/${d.slogs}/logs`); const j = await r.json(); S.slog = { id: d.slogs, text: j.text || j.error || '' }; return render(); }
   if (d.sopen) { await api('POST', `/api/sessions/${d.sopen}/open`, { actor: 'cto' }); return toast('Opened in a terminal on this computer'); }
@@ -1086,6 +1195,7 @@ async function createTicket() {
 }
 document.addEventListener('keydown', (e) => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (S.lb && $('#lb').classList.contains('on')) { if (e.key === 'Escape') { S.lb = null; drawLb(); return; } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { S.lb.i += e.key === 'ArrowRight' ? 1 : -1; drawLb(); return; } }
   if (e.key === 'Escape') { const m = $$('.ov.on:not(#ticket)'); if (m.length) m.forEach((x) => x.classList.remove('on')); else if (S.open) closeT(); return; }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('#m-new').classList.contains('on')) { createTicket(); return; }
   if (e.key === 'Enter' && !typing && document.activeElement?.dataset?.open) { e.preventDefault(); openT(document.activeElement.dataset.open); return; }

@@ -46,11 +46,13 @@ Writing
   assign <id> <role|none>
   log <id> "<message>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]
   progress <id> <N> ["<message>"]
-  artifact <id> <path-or-url> ["<label>"]
   agent <role> <working|idle|blocked> [--ticket <id>] [--activity ".."]
   escalate <id> "<question>" [--context ..] [--options "A|B|C"] [--recommend ".."]   (PM only)
   review <id> "<what to review>" --reasons "Data change: ..|.." [--links "<path or url>|.."] [--context ..]
                                            ask the CTO to approve a design or PR (PM only)
+  shot <id> <image.png> "<what it shows>"   attach a screenshot as evidence (shown on the card and ticket)
+  artifact <id> <path> "<label>" [--kind screenshot|evidence|qa|design|mockup|research|report] [--caption ".."]
+                                           attach a deliverable; test/CI output saved as .txt or .log is evidence
   pr <id> <github-pr-url>                  attach the ticket's pull request; the board tracks its state and checks
   answer <id> "<answer>" [--approve|--changes]   record a CTO answer given in chat (as cto)
   done <id> "<summary>" [--waive "<why>"]
@@ -360,7 +362,15 @@ async function run() {
         actor: ACTOR, progress: need(pos[1], 'percent'), message: pos[2] || `Progress ${pos[1]}%`, kind: 'progress',
       }));
     case 'artifact':
-      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/artifacts`, { actor: ACTOR, path: need(pos[1], 'path'), label: pos[2] }));
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/artifacts`, { actor: ACTOR, path: need(pos[1], 'path'), label: pos[2], kind: opts.kind, caption: opts.caption }));
+    case 'shot': case 'screenshot': {
+      const file = need(pos[1], 'image path');
+      if (!/\.(png|jpe?g|gif|webp)$/i.test(file)) die('shot takes a .png, .jpg, .gif or .webp file');
+      const caption = need(pos[2], 'caption: what the screenshot shows');
+      const t = await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/artifacts`, { actor: ACTOR, path: file, label: opts.label || caption, kind: 'screenshot', caption });
+      console.log(`Screenshot attached to ${t.id}: ${caption}`);
+      return undefined;
+    }
     case 'agent': {
       const role = need(pos[0], 'role');
       const a = await api('POST', `/api/agents/${role}`, { state: need(pos[1], 'state'), ticket: opts.ticket, activity: opts.activity });
