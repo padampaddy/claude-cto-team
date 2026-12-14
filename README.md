@@ -15,13 +15,18 @@ The PM decides everything it can, logs each decision with its rationale on the t
 
 ## The board
 
-`http://127.0.0.1:4747`, live over server-sent events:
+`http://127.0.0.1:4747`, updating live. Two views:
 
-- **Needs your decision**: the PM's open questions, each with context, options and a recommendation. Pick an option or write an answer.
-- **Team**: each agent's model, state (working / blocked / idle), the ticket it is on, and its latest activity.
-- **Kanban**: Backlog → Planning → Design → In Progress → QA → Needs CTO → Done. Each card shows the assignee, a progress bar and the latest update.
-- **Ticket drawer**: description, acceptance criteria, sub-tasks, deliverables (rendered research, designs, ADRs, QA reports and mockups), the full activity timeline, and a "Note to the PM" box to steer the work.
-- **Settings**: the WIP limit, and whether the PM may push branches and open pull requests (off by default).
+**Overview** answers three questions at a glance:
+- **What needs me?** The headline says it ("One decision needs you"), and the PM's questions sit at the top, each with context, options, the PM's recommendation and a note box. Pick an option and send.
+- **Where is each ticket?** Every ticket in progress shows a six-stage track (Queued, Plan, Design, Build, Test, Done): finished stages filled, skipped stages dashed, and the current stage filling with its progress. Next to it: who is on it right now, how long it has been in this stage, and the latest update in their words.
+- **Who is doing what?** A team panel with every member's live status and current ticket, and an activity feed of everything that happens, in plain sentences.
+
+Below that are the queue (highest priority first) and finished work with its one-line result.
+
+**Board** is the classic kanban, one column per stage, with tickets that need you marked in place.
+
+Open any ticket for its full journey (who worked each stage and for how long), the decisions the team made, acceptance criteria, deliverables previewed inline (research, design docs, mockups, QA reports), the activity history, and a box for leaving a note to the PM. Press **N** for a new ticket, **/** to search. Works in light and dark mode, and on a phone.
 
 It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
 

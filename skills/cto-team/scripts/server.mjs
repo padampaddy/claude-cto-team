@@ -55,6 +55,7 @@ function migrate(b) {
     t.log = t.log || [];
     t.artifacts = t.artifacts || [];
     t.acceptance = t.acceptance || [];
+    t.history = t.history || [{ status: 'backlog', at: t.createdAt, by: t.createdBy }];
   }
   return out;
 }
@@ -103,6 +104,14 @@ function addLog(t, actor, kind, message) {
   t.log.push({ at: nowIso(), actor, kind, message });
   if (t.log.length > MAX_TICKET_LOG) t.log.splice(0, t.log.length - MAX_TICKET_LOG);
   t.updatedAt = nowIso();
+}
+
+/** Record a status change. Progress counts within the current stage, so it restarts at 0 (done is 100). */
+function enterStage(t, actor) {
+  t.history.push({ status: t.status, at: nowIso(), by: actor });
+  if (t.history.length > 200) t.history.splice(0, t.history.length - 200);
+  if (t.status === 'done') t.progress = 100;
+  else if (t.status !== 'blocked') t.progress = 0;
 }
 
 function setAgent(role, patch) {
@@ -205,6 +214,7 @@ function createTicket(body) {
     escalation: null,
     artifacts: [],
     log: [],
+    history: [{ status: actor === 'cto' ? 'backlog' : oneOf(body.status, STATUS_IDS, 'backlog'), at: nowIso(), by: actor }],
   };
   board.tickets.push(t);
   addLog(t, actor, 'created', parent ? `Created as a sub-task of ${parent}` : `Created by ${roleName(actor)}`);
@@ -242,6 +252,7 @@ function patchTicket(id, body) {
     if (body.status === 'blocked' && !(t.escalation && !t.escalation.answer)) bad('use the escalate endpoint to move a ticket to Needs CTO');
     const from = t.status;
     t.status = body.status;
+    enterStage(t, actor);
     if (t.status === 'done') { t.progress = 100; releaseAgentsOn(t.id); }
     if (from === 'blocked' && t.escalation && !t.escalation.answer) t.escalation.withdrawn = nowIso();
     changes.push(`moved ${COLUMNS.find((c) => c.id === from)?.name} → ${COLUMNS.find((c) => c.id === t.status)?.name}`);
@@ -304,6 +315,7 @@ function escalate(id, body) {
     returnTo: t.status === 'blocked' ? 'planning' : t.status,
   };
   t.status = 'blocked';
+  enterStage(t, 'pm');
   addLog(t, 'pm', 'escalation', `Asked the CTO: ${question}`);
   setAgent('pm', { state: 'blocked', ticket: t.id, activity: `Waiting on CTO: ${question.slice(0, 200)}` });
   emit('escalation.opened', 'pm', t.id, question);
@@ -317,7 +329,7 @@ function answer(id, body) {
   if (!t.escalation || t.escalation.answer) bad(`${t.id} has no open question`);
   t.escalation.answer = text;
   t.escalation.answeredAt = nowIso();
-  if (t.status === 'blocked') t.status = t.escalation.returnTo || 'planning';
+  if (t.status === 'blocked') { t.status = t.escalation.returnTo || 'planning'; enterStage(t, 'cto'); }
   addLog(t, 'cto', 'answer', `CTO answered: ${text}`);
   if (board.agents.pm?.ticket === t.id) setAgent('pm', { state: 'working', activity: `Acting on CTO answer for ${t.id}` });
   emit('escalation.answered', 'cto', t.id, text, { question: t.escalation.question });

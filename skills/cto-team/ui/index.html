@@ -4,504 +4,834 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CTO Team board</title>
+<meta name="claude:search" content="A live project board for an AI product team. It shows which decisions need the CTO, where every ticket sits in the pipeline from plan to done, who on the team is working on what, and a running activity feed. Tickets open into a detail panel with their journey, deliverables and history. Also known as a kanban board or team status dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #0b0d12; --panel: #12151d; --panel2: #181c27; --panel3: #1f2432; --border: #252b3b;
-    --text: #e7e9f0; --muted: #8b92a6; --faint: #5d6478; --accent: #7c8cff; --amber: #f5b544;
-    --red: #ef4444; --orange: #f97316; --blue: #60a5fa; --green: #34d399; --radius: 10px;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
-  button, input, textarea, select { font: inherit; color: inherit; }
-  button { cursor: pointer; }
-  a { color: var(--accent); }
-  .muted { color: var(--muted); }
-  .faint { color: var(--faint); }
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0d0e18);
+  --soft: light-dark(#f5f6f8, #141625);
+  --soft2: light-dark(#eceef2, #1b1e30);
+  --line: light-dark(#e2e5ea, #272b40);
+  --ink: light-dark(#14110f, #eceef6);
+  --ink2: light-dark(#454a55, #bcc0ce);
+  --ink3: light-dark(#666c78, #8d92a6);
+  --accent: light-dark(#1d2bd8, #8891ff);
+  --accent-ink: light-dark(#ffffff, #0d0e18);
+  --accent-soft: light-dark(#eceeff, #1d2150);
+  --done: light-dark(#8b919e, #6b7190);
+  --amber: light-dark(#9a5200, #f5b544);
+  --amber-bg: light-dark(#fff6e5, #241c0c);
+  --amber-line: light-dark(#f0d29a, #5c4416);
+  --green: light-dark(#157a3d, #4ade80);
+  --red: light-dark(#b42318, #ff7b72);
+  --shadow: light-dark(0 1px 2px #14110f0f, 0 1px 2px #0006);
+  --r: 12px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+a { color: var(--accent); }
+h1, h2, h3, h4, p { margin: 0; }
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: .2px; }
-  .brand .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #7c8cff, #a78bfa 60%, #f472b6); display: grid; place-items: center; font-size: 12px; color: #0b0d12; font-weight: 800; }
-  .project { color: var(--muted); font-weight: 500; }
-  .stats { display: flex; gap: 8px; margin-left: 8px; flex-wrap: wrap; }
-  .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
-  .stat b { color: var(--text); font-weight: 600; }
-  .stat.alert { border-color: #6b4f16; background: #2a200b; color: var(--amber); }
-  .stat.alert b { color: var(--amber); }
-  .spacer { flex: 1; }
-  .live { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-  .live.on .dot { background: var(--green); box-shadow: 0 0 0 3px #34d39922; }
-  .btn { background: var(--panel3); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
-  .btn:hover { border-color: #3a4258; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b0d12; font-weight: 600; }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn.small { padding: 3px 9px; font-size: 12px; }
-  .btn.ghost { background: transparent; }
-  .btn:disabled { opacity: .5; cursor: default; }
+/* top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1440px; margin: 0 auto; padding: 10px max(24px, 3vw); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mark { font-weight: 700; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
+.mark span { color: var(--ink3); font-weight: 500; }
+.views { display: flex; background: var(--soft); border-radius: 10px; padding: 3px; }
+.views button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--ink2); font-weight: 500; min-height: 34px; }
+.views button[aria-pressed=true] { background: var(--bg); color: var(--ink); box-shadow: var(--shadow); }
+.search { flex: 1 1 200px; max-width: 320px; display: flex; align-items: center; gap: 8px; background: var(--soft); border-radius: 10px; padding: 0 12px; color: var(--ink3); }
+.search input { border: 0; background: none; outline: none; padding: 9px 0; width: 100%; font-size: 15px; color: var(--ink); }
+.live { display: flex; align-items: center; gap: 7px; color: var(--ink3); font-size: 13px; margin-left: auto; white-space: nowrap; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--done); }
+.live.on i { background: var(--green); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn:hover { background: var(--soft); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.pri:hover { filter: brightness(1.1); }
+.btn.icon { padding: 0; width: 40px; }
+.btn.sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: default; }
 
-  main { flex: 1; overflow: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+/* page */
+.page { max-width: 1440px; margin: 0 auto; padding: 28px max(24px, 3vw) 64px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; margin-bottom: 26px; }
+.hero h1 { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+.hero p { color: var(--ink2); margin-top: 8px; font-size: 16px; }
+.figs { display: flex; gap: 10px; flex-wrap: wrap; }
+.fig { background: var(--soft); border-radius: var(--r); padding: 10px 16px; min-width: 108px; border: 0; text-align: left; }
+.fig b { display: block; font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
+.fig span { font-size: 13px; color: var(--ink2); }
+.fig.hot { background: var(--amber-bg); }
+.fig.hot b, .fig.hot span { color: var(--amber); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 36px; align-items: start; }
+.side { position: sticky; top: 84px; display: grid; gap: 28px; }
+.sec { margin-bottom: 34px; }
+.sec-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.sec-h h2 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.sec-h .n { color: var(--ink3); font-size: 14px; }
+.sec-h .hint { color: var(--ink3); font-size: 13px; margin-left: auto; }
+.muted { color: var(--ink3); }
 
-  /* CTO inbox */
-  .inbox { display: grid; gap: 10px; }
-  .esc { border: 1px solid #6b4f16; background: linear-gradient(180deg, #221a0b, #17140d); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px; }
-  .esc-head { display: flex; gap: 10px; align-items: center; }
-  .esc-q { font-size: 15px; font-weight: 600; }
-  .esc-ctx { color: #d6cdb8; white-space: pre-wrap; }
-  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
-  .opt { background: #2c2311; border: 1px solid #5d4718; border-radius: 8px; padding: 6px 12px; color: #f7e3b5; text-align: left; }
-  .opt:hover { border-color: var(--amber); }
-  .opt .rec { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--amber); margin-left: 6px; }
-  .row { display: flex; gap: 8px; align-items: flex-start; }
-  textarea, input[type=text], select { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; outline: none; }
-  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
-  textarea { resize: vertical; min-height: 38px; width: 100%; }
+/* decision card */
+.ask { background: var(--amber-bg); border: 1px solid var(--amber-line); border-radius: var(--r); padding: 20px 22px; display: grid; gap: 12px; margin-bottom: 12px; }
+.ask-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); flex-wrap: wrap; }
+.ask-meta .tag { color: var(--amber); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.ask h3 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -.01em; }
+.ask .ctx { color: var(--ink2); }
+.choices { display: grid; gap: 8px; }
+.choice { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--bg); border: 1px solid var(--amber-line); border-radius: 10px; padding: 11px 14px; min-height: 46px; }
+.choice:hover { border-color: var(--amber); }
+.choice .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink3); flex: none; }
+.choice[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.choice[aria-pressed=true] .radio { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.choice .rec { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--amber); white-space: nowrap; }
+.reply { display: flex; gap: 8px; align-items: flex-end; }
+textarea, input.txt, select { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none; font-size: 15px; width: 100%; }
+textarea:focus, input.txt:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea { resize: vertical; min-height: 44px; }
 
-  /* team */
-  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .agent { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: grid; gap: 6px; position: relative; overflow: hidden; }
-  .agent.working { border-color: #2e3a5e; }
-  .agent.working::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--c), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: sweep 1.8s linear infinite; }
-  .agent.blocked { border-color: #6b4f16; }
-  @keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
-  .agent-top { display: flex; gap: 10px; align-items: center; }
-  .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0b0d12; flex: none; }
-  .av.sm { width: 20px; height: 20px; font-size: 8.5px; }
-  .agent-name { font-weight: 600; line-height: 1.2; }
-  .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-  .pill.opus { color: #c4b5fd; border-color: #4c3d80; }
-  .pill.sonnet { color: #7dd3fc; border-color: #1f4a66; }
-  .state { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-  .state .dot { width: 7px; height: 7px; }
-  .state.working .dot { background: var(--green); animation: pulse 1.4s ease-in-out infinite; }
-  .state.blocked .dot { background: var(--amber); }
-  @keyframes pulse { 50% { opacity: .35; } }
-  .activity { color: #c8ccd8; font-size: 12px; min-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .tlink { color: var(--accent); cursor: pointer; font-weight: 600; }
+/* ticket rows */
+.list { display: grid; gap: 10px; }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 10px 28px; align-items: center; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.trow:hover { border-color: light-dark(#c9ced8, #3a3f58); box-shadow: var(--shadow); }
+.trow.flag { border-color: var(--amber-line); }
+.tt { font-weight: 600; font-size: 16px; line-height: 1.35; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.tid { color: var(--ink3); font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ts { color: var(--ink2); font-size: 14px; margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+.last { grid-column: 1 / -1; font-size: 14px; color: var(--ink2); border-top: 1px solid var(--line); padding-top: 10px; display: flex; gap: 8px; align-items: center; }
+.last q { flex: 1; quotes: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.last time { margin-left: auto; color: var(--ink3); font-size: 13px; white-space: nowrap; }
+.prio { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+.prio.P0 { background: light-dark(#fde8e6, #3a1514); color: var(--red); }
+.prio.P1 { background: var(--soft2); color: var(--ink); }
+.prio.P2, .prio.P3 { color: var(--ink3); padding: 0; }
+.flagtag { font-size: 12px; font-weight: 600; color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber-line); border-radius: 6px; padding: 0 8px; white-space: nowrap; }
 
-  /* board */
-  .board { display: grid; grid-template-columns: repeat(7, minmax(220px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
-  .col { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 140px; max-height: calc(100vh - 150px); }
-  .col.needs { border-color: #4a3812; }
-  .col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-  .col-head .name { font-weight: 600; }
-  .col-head .count { margin-left: auto; background: var(--panel3); border-radius: 999px; padding: 0 8px; color: var(--muted); font-size: 12px; }
-  .cards { padding: 8px; display: grid; gap: 8px; overflow-y: auto; }
-  .empty { color: var(--faint); text-align: center; padding: 18px 6px; font-size: 12px; }
-  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: grid; gap: 7px; cursor: pointer; transition: border-color .12s, transform .12s; }
-  .card:hover { border-color: #3a4462; transform: translateY(-1px); }
-  .card.sel { border-color: var(--accent); }
-  .card.esc-card { border-color: #6b4f16; }
-  .card-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
-  .id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
-  .prio { font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; }
-  .P0 { background: #3b1111; color: #fca5a5; } .P1 { background: #3a1d0b; color: #fdba74; } .P2 { background: #0f2540; color: #93c5fd; } .P3 { background: #1f2432; color: #9aa3b8; }
-  .type { margin-left: auto; text-transform: capitalize; }
-  .card-title { font-weight: 600; line-height: 1.3; }
-  .card-who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .bar { height: 4px; background: var(--panel3); border-radius: 4px; overflow: hidden; }
-  .bar > i { display: block; height: 100%; border-radius: 4px; transition: width .4s; }
-  .card-last { font-size: 11.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .badge-esc { font-size: 10.5px; color: var(--amber); font-weight: 600; }
+/* pipeline track */
+.track { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.seg i { display: block; height: 8px; border-radius: 4px; background: var(--soft2); overflow: hidden; position: relative; }
+.seg i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--f, 0%); background: var(--fill, var(--accent)); border-radius: 4px; transition: width .4s; }
+.seg span { display: block; font-size: 12.5px; color: var(--ink3); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg.past i::after { --f: 100%; background: var(--done); }
+.seg.skip i, .jst.skip i { background: transparent; border: 1.5px dashed var(--done); }
+.seg.skip span { text-decoration: line-through; }
+.seg.now span { color: var(--accent); font-weight: 650; }
+.seg.now.flag i::after { background: var(--amber); }
+.seg.now.flag span { color: var(--amber); }
+.seg.fin i::after { --f: 100%; background: var(--green); }
+.seg.fin span { color: var(--green); font-weight: 650; }
 
-  /* drawer */
-  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); background: var(--panel); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .2s ease; z-index: 20; display: flex; flex-direction: column; box-shadow: -20px 0 40px #0008; }
-  .drawer.open { transform: none; }
-  .d-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
-  .d-title { font-size: 17px; font-weight: 700; line-height: 1.3; }
-  .d-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12px; }
-  .d-body { overflow-y: auto; overflow-x: hidden; padding: 14px 18px 30px; display: grid; gap: 18px; align-content: start; }
-  .section h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 0 0 8px; }
-  .md { color: #d3d7e2; overflow-wrap: anywhere; }
-  .md p { margin: 0 0 8px; } .md h1, .md h2, .md h3, .md h4 { color: var(--text); margin: 12px 0 6px; text-transform: none; letter-spacing: 0; font-size: 14px; }
-  .md h1 { font-size: 17px; } .md h2 { font-size: 15px; }
-  .md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
-  .md code { background: var(--panel3); border-radius: 4px; padding: 1px 4px; font-size: 12px; }
-  .md pre { background: #0a0c11; border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow-x: auto; }
-  .md pre code { background: none; padding: 0; }
-  .md blockquote { border-left: 3px solid var(--border); margin: 0 0 8px; padding-left: 10px; color: var(--muted); }
-  .md table { border-collapse: collapse; margin-bottom: 8px; } .md td, .md th { border: 1px solid var(--border); padding: 4px 8px; }
-  .ac { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-  .ac li { display: flex; gap: 8px; } .ac li::before { content: "◻"; color: var(--faint); }
-  .arts { display: grid; gap: 6px; }
-  .art { display: flex; gap: 8px; align-items: center; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
-  .art:hover { border-color: #3a4462; }
-  .art { min-width: 0; }
-  .art .path { margin-left: auto; color: var(--faint); font-size: 11px; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-  .timeline { display: grid; gap: 10px; }
-  .ev { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
-  .ev-head { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: var(--muted); }
-  .ev-head b { color: var(--text); font-weight: 600; }
-  .kind { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; padding: 0 5px; border-radius: 4px; background: var(--panel3); color: var(--muted); }
-  .kind.decision { background: #1d1640; color: #c4b5fd; } .kind.escalation, .kind.answer { background: #2a200b; color: var(--amber); }
-  .kind.result { background: #0d2a20; color: var(--green); } .kind.blocker { background: #3b1111; color: #fca5a5; }
-  .ev-msg { white-space: pre-wrap; color: #d3d7e2; overflow-wrap: anywhere; }
-  .esc-box { border: 1px solid #6b4f16; background: #1c160b; border-radius: 9px; padding: 12px; display: grid; gap: 8px; }
-  .esc-box.closed { border-color: var(--border); background: var(--panel2); }
+/* compact rows */
+.mini { display: grid; }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; min-height: 46px; }
+.mrow:hover .mt { color: var(--accent); }
+.mrow .mt { font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow time { color: var(--ink3); font-size: 13px; white-space: nowrap; }
+.check { width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: var(--bg); display: grid; place-items: center; flex: none; }
+.check svg { width: 12px; height: 12px; stroke-width: 3; }
 
-  /* modals */
-  .scrim { position: fixed; inset: 0; background: #0009; z-index: 30; display: none; align-items: center; justify-content: center; padding: 20px; }
-  .scrim.open { display: flex; }
-  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: min(620px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
-  .modal.wide { width: min(980px, 100%); }
-  .m-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; font-weight: 700; }
-  .m-body { padding: 16px 18px; overflow-y: auto; display: grid; gap: 12px; }
-  .m-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
-  label.f { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .x { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 18px; }
-  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #3b1111; border: 1px solid #7f1d1d; color: #fecaca; padding: 8px 14px; border-radius: 8px; z-index: 50; display: none; }
-  .toast.ok { background: #0d2a20; border-color: #14532d; color: #bbf7d0; }
-  .kbd { font-family: ui-monospace, monospace; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; color: var(--faint); }
-  iframe.viewer { width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-  img.viewer { max-width: 100%; border-radius: 8px; }
-  @media (max-width: 900px) { .board { grid-template-columns: repeat(7, 250px); } }
+/* avatars + team */
+.av { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; position: relative; letter-spacing: .02em; }
+.av.s { width: 22px; height: 22px; font-size: 9px; }
+.av.l { width: 38px; height: 38px; font-size: 13px; }
+.av .st { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--done); }
+.av .st.working { background: var(--green); }
+.av .st.blocked { background: var(--amber); }
+.stack-av { display: inline-flex; flex: none; }
+.stack-av .av + .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--bg); }
+.panelbox { background: var(--soft); border-radius: var(--r); padding: 16px 18px; }
+.panelbox h2 { font-size: 16px; font-weight: 650; margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px; }
+.member { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 9px 0; align-items: start; }
+.member + .member { border-top: 1px solid var(--line); }
+.mname { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 14px; }
+.mname small { color: var(--ink3); font-weight: 500; font-size: 12px; }
+.mline { font-size: 13px; color: var(--ink2); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mline.idle { color: var(--ink3); }
+.tl { color: var(--accent); font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; font-size: inherit; }
+.tl:hover { text-decoration: underline; }
+.feed { display: grid; max-height: 520px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.fe { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 13px; color: var(--ink2); }
+.fe + .fe { border-top: 1px solid var(--line); }
+.fe b { color: var(--ink); font-weight: 600; }
+.fe time { display: block; color: var(--ink3); font-size: 12px; margin-top: 1px; }
+.fe .q { color: var(--ink); }
+
+/* empty state */
+.empty { border: 1px dashed var(--line); border-radius: var(--r); padding: 36px clamp(20px, 4vw, 48px); text-align: center; }
+.empty h2 { font-size: 24px; letter-spacing: -.015em; }
+.empty p { color: var(--ink2); margin: 8px auto 0; max-width: 560px; }
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 26px 0; text-align: left; }
+.flow div { background: var(--soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--ink2); }
+.flow b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
+.quiet { color: var(--ink3); font-size: 14px; padding: 14px 4px; }
+
+/* board view */
+.kwrap { overflow-x: auto; padding-bottom: 6px; }
+.kanban { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px; align-items: start; }
+.kcol { background: var(--soft); border-radius: var(--r); padding: 10px; min-height: 160px; }
+.kcol h3 { font-size: 14px; font-weight: 650; display: flex; align-items: baseline; gap: 8px; padding: 4px 6px 10px; }
+.kcol h3 span { color: var(--ink3); font-weight: 500; }
+.kcol p.kh { font-size: 12px; color: var(--ink3); padding: 0 6px 10px; margin-top: -8px; }
+.kcards { display: grid; gap: 8px; }
+.kcard { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; display: grid; gap: 8px; cursor: pointer; box-shadow: var(--shadow); }
+.kcard:hover { border-color: light-dark(#c9ced8, #3a3f58); }
+.kcard.flag { border-color: var(--amber); }
+.kcard .tt { font-size: 14px; }
+.kfoot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink3); }
+.bar { height: 4px; border-radius: 2px; background: var(--soft2); overflow: hidden; flex: 1; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+
+/* detail panel */
+.veil { position: fixed; inset: 0; background: light-dark(#14110f40, #000a); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .18s; }
+.veil.on { opacity: 1; pointer-events: auto; }
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 100vw); background: var(--bg); z-index: 21; display: flex; flex-direction: column; transform: translateX(104%); transition: transform .2s ease; box-shadow: -24px 0 48px #0003; }
+.panel.on { transform: none; }
+.ph { padding: 18px 26px 0; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+.ph-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--ink2); }
+.ph h2 { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.2; letter-spacing: -.02em; }
+.status-line { font-size: 15px; color: var(--ink2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.journey { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 6px 0 4px; }
+.jst i { display: block; height: 8px; border-radius: 4px; background: var(--soft2); position: relative; overflow: hidden; }
+.jst i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--f, 0%); background: var(--fill, var(--accent)); }
+.jst b { display: block; font-size: 13px; margin-top: 7px; color: var(--ink3); font-weight: 600; }
+.jst small { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink3); margin-top: 3px; min-height: 22px; flex-wrap: wrap; }
+.jst.past i::after { --f: 100%; background: var(--done); }
+.jst.past b { color: var(--ink2); }
+.jst.now b { color: var(--accent); }
+.jst.now.flag i::after { background: var(--amber); }
+.jst.now.flag b { color: var(--amber); }
+.jst.fin i::after { --f: 100%; background: var(--green); }
+.jst.fin b { color: var(--green); }
+
+.tabs { display: flex; gap: 4px; margin-top: 4px; }
+.tabs button { border: 0; background: none; padding: 10px 12px; font-weight: 600; color: var(--ink3); border-bottom: 2px solid transparent; min-height: 44px; font-size: 14px; }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+.pb { flex: 1; overflow-y: auto; padding: 22px 26px 30px; display: grid; gap: 26px; align-content: start; }
+.pb h4 { font-size: 15px; font-weight: 650; margin-bottom: 8px; }
+.pf { border-top: 1px solid var(--line); padding: 12px 26px 16px; display: grid; gap: 8px; background: var(--bg); }
+.pf label { font-size: 13px; color: var(--ink2); font-weight: 500; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.acts select { width: auto; padding: 6px 10px; font-size: 14px; min-height: 34px; }
+.ac { list-style: none; padding: 0; display: grid; gap: 8px; margin: 0; }
+.ac li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; }
+.ac li::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--line); border-radius: 4px; margin-top: 4px; }
+.dec { display: grid; gap: 10px; }
+.dec div { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; }
+.dec time { display: block; font-size: 12px; color: var(--ink3); }
+.answered { background: var(--soft); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 6px; }
+.answered .l { font-size: 13px; color: var(--ink3); }
+.files { display: grid; gap: 10px; }
+.file { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.file-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; background: var(--bg); width: 100%; border: 0; text-align: left; min-height: 48px; }
+.file-h:hover { background: var(--soft); }
+.file-h .fn { font-weight: 600; }
+.file-h[aria-expanded=true] svg:last-child { transform: rotate(90deg); }
+.banner { display: flex; align-items: center; gap: 12px; background: var(--amber-bg); border: 1px solid var(--amber-line); color: var(--amber); border-radius: var(--r); padding: 10px 14px; margin-bottom: 18px; font-weight: 600; flex-wrap: wrap; }
+.banner .btn { margin-left: auto; }
+.file-h .fm { color: var(--ink3); font-size: 13px; margin-left: auto; white-space: nowrap; }
+.file-b { border-top: 1px solid var(--line); padding: 16px 18px; max-height: 560px; overflow: auto; }
+.file-b iframe { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.file-b img { max-width: 100%; }
+.day { font-size: 13px; font-weight: 650; color: var(--ink3); margin: 8px 0 2px; }
+.ev { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 8px 0; }
+.ev-h { font-size: 13px; color: var(--ink3); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.ev-h b { color: var(--ink); font-weight: 600; font-size: 14px; }
+.kind { font-size: 12px; font-weight: 600; }
+.kind.decision { color: var(--accent); } .kind.result { color: var(--green); } .kind.blocker { color: var(--red); } .kind.escalation, .kind.answer { color: var(--amber); }
+.ev-m { color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+
+.md { color: var(--ink2); overflow-wrap: anywhere; font-size: 15px; }
+.md > * + * { margin-top: 8px; }
+.md h1, .md h2, .md h3, .md h4 { color: var(--ink); font-size: 16px; margin-top: 16px; }
+.md h1 { font-size: 21px; } .md h2 { font-size: 18px; }
+.md ul, .md ol { padding-left: 22px; margin-bottom: 0; }
+.md code { background: var(--soft2); border-radius: 5px; padding: 1px 5px; font-size: 13px; }
+.md pre { background: var(--soft); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--line); margin: 0; padding-left: 12px; }
+.md .tw { overflow-x: auto; }
+.md table { border-collapse: collapse; font-size: 14px; }
+.md td, .md th { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+.md th { background: var(--soft); color: var(--ink); }
+
+/* modals */
+.modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; padding: 16px; background: light-dark(#14110f40, #000a); }
+.modal.on { display: grid; }
+.mbox { background: var(--bg); border-radius: 16px; width: min(600px, 100%); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 24px 64px #0004; }
+.mh { padding: 20px 24px 4px; display: flex; align-items: center; }
+.mh h2 { font-size: 21px; letter-spacing: -.015em; }
+.mh .btn { margin-left: auto; border: 0; }
+.mb { padding: 14px 24px; overflow-y: auto; display: grid; gap: 16px; }
+.mf { padding: 14px 24px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+.fld { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.fld small { font-weight: 400; color: var(--ink3); }
+.seg-ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-ctl button { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 14px; min-height: 40px; font-weight: 500; font-size: 14px; }
+.seg-ctl button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toggle { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; font-size: 15px; }
+.toggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); }
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 10px; z-index: 50; font-size: 14px; font-weight: 500; display: none; max-width: calc(100vw - 32px); }
+.toast.err { background: var(--red); color: #fff; }
+
+@media (max-width: 1180px) { .cols { grid-template-columns: minmax(0, 1fr); } .side { position: static; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .trow { grid-template-columns: minmax(0, 1fr); }
+  .flow { grid-template-columns: minmax(0, 1fr); }
+  .search { order: 5; max-width: none; flex-basis: 100%; }
+  .ph, .pb, .pf { padding-left: 18px; padding-right: 18px; }
+  .jst small { display: none; }
+  .top { position: static; }
+  .side { top: 0; }
+  .sec-h .hint { display: none; }
+  .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .fig { min-width: 0; padding: 10px; }
+  .fig b { font-size: 22px; }
+  .seg span { font-size: 13px; }
+  .live { order: 1; } #b-settings { order: 2; }
+  .views { order: 3; flex: 1 1 160px; } .views button { flex: 1; }
+  #b-new { order: 4; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand"><div class="logo">CT</div>CTO Team <span class="project" id="project"></span></div>
-  <div class="stats" id="stats"></div>
-  <div class="spacer"></div>
-  <div class="live" id="live"><span class="dot"></span><span id="live-text">connecting…</span></div>
-  <button class="btn ghost" id="btn-settings" title="Board settings">⚙ Settings</button>
-  <button class="btn primary" id="btn-new">+ New ticket <span class="kbd" style="color:#0b0d12aa;border-color:#0b0d1244">N</span></button>
+<header class="top">
+  <div class="top-in">
+    <div class="mark">CTO Team <span id="proj"></span></div>
+    <div class="views" role="group" aria-label="View">
+      <button id="v-overview" data-view="overview">Overview</button>
+      <button id="v-board" data-view="board">Board</button>
+    </div>
+    <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Find a ticket" aria-label="Find a ticket"></label>
+    <div class="live" id="live"><i></i><span id="live-t">Connecting</span></div>
+    <button class="btn icon" id="b-settings" title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button class="btn pri" id="b-new"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New ticket</button>
+  </div>
 </header>
 
-<main>
-  <section id="inbox-wrap" hidden>
-    <h2>⚑ Needs your decision</h2>
-    <div class="inbox" id="inbox"></div>
-  </section>
-  <section>
-    <h2>Team</h2>
-    <div class="team" id="team"></div>
-  </section>
-  <section>
-    <h2>Board</h2>
-    <div class="board" id="board"></div>
-  </section>
-</main>
+<main class="page" id="page"><p class="quiet">Loading the board…</p></main>
 
-<aside class="drawer" id="drawer"></aside>
+<div class="veil" id="veil"></div>
+<aside class="panel" id="panel" aria-label="Ticket details"></aside>
 
-<div class="scrim" id="new-scrim">
-  <div class="modal">
-    <div class="m-head">New ticket <button class="x" data-close="new-scrim">×</button></div>
-    <div class="m-body">
-      <label class="f">Title<input type="text" id="n-title" placeholder="What should the team do?" maxlength="200"></label>
-      <label class="f">Description<textarea id="n-desc" rows="7" placeholder="Context, the problem, constraints, links. The PM turns this into scope and acceptance criteria."></textarea></label>
-      <div class="grid2">
-        <label class="f">Type<select id="n-type"><option value="feature">Feature</option><option value="bug">Bug</option><option value="research">Research</option><option value="chore">Chore</option></select></label>
-        <label class="f">Priority<select id="n-prio"><option value="P0">P0 — drop everything</option><option value="P1">P1 — next up</option><option value="P2" selected>P2 — normal</option><option value="P3">P3 — when free</option></select></label>
-      </div>
-      <label class="f">Acceptance criteria (optional, one per line)<textarea id="n-ac" rows="3" placeholder="Leave empty and the PM will write them."></textarea></label>
+<div class="modal" id="m-new" role="dialog" aria-modal="true" aria-labelledby="m-new-h">
+  <div class="mbox">
+    <div class="mh"><h2 id="m-new-h">New ticket</h2><button class="btn icon" data-close="m-new" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="mb">
+      <label class="fld">What should the team do?<input class="txt" id="n-title" maxlength="200" placeholder="For example: Let customers export a report as CSV"></label>
+      <label class="fld">Details <small>Context, the problem, constraints, links. The PM turns this into scope and acceptance criteria.</small><textarea id="n-desc" rows="5"></textarea></label>
+      <div class="fld">Type<div class="seg-ctl" id="n-type"></div></div>
+      <div class="fld">Priority<div class="seg-ctl" id="n-prio"></div></div>
+      <label class="fld">Acceptance criteria <small>Optional, one per line. Leave empty and the PM writes them.</small><textarea id="n-ac" rows="3"></textarea></label>
     </div>
-    <div class="m-foot"><button class="btn" data-close="new-scrim">Cancel</button><button class="btn primary" id="n-create">Create ticket <span class="kbd" style="color:#0b0d12aa;border-color:#0b0d1244">Ctrl ↵</span></button></div>
+    <div class="mf"><button class="btn" data-close="m-new">Cancel</button><button class="btn pri" id="n-go">Add ticket</button></div>
   </div>
 </div>
 
-<div class="scrim" id="settings-scrim">
-  <div class="modal">
-    <div class="m-head">Board settings <button class="x" data-close="settings-scrim">×</button></div>
-    <div class="m-body">
-      <label class="f">Tickets the team works on at once (WIP limit)<input type="text" id="s-wip" inputmode="numeric"></label>
-      <label class="f" style="grid-template-columns:auto 1fr;align-items:center;gap:10px;color:var(--text)"><input type="checkbox" id="s-pr"> Let the PM push ticket branches and open pull requests (off: work stays on local branches)</label>
-      <div class="muted">The team never merges, deploys or force-pushes without asking you.</div>
+<div class="modal" id="m-set" role="dialog" aria-modal="true" aria-labelledby="m-set-h">
+  <div class="mbox">
+    <div class="mh"><h2 id="m-set-h">Settings</h2><button class="btn icon" data-close="m-set" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="mb">
+      <div class="fld">Tickets the team works on at once<div class="seg-ctl" id="s-wip"></div></div>
+      <label class="toggle"><input type="checkbox" id="s-pr"><span>Let the PM push ticket branches and open pull requests<br><small class="muted">When off, finished work stays committed on local branches.</small></span></label>
+      <p class="muted" style="font-size:14px">The team never merges, deploys or force-pushes without asking you first.</p>
     </div>
-    <div class="m-foot"><button class="btn" data-close="settings-scrim">Cancel</button><button class="btn primary" id="s-save">Save</button></div>
+    <div class="mf"><button class="btn" data-close="m-set">Cancel</button><button class="btn pri" id="s-go">Save</button></div>
   </div>
 </div>
 
-<div class="scrim" id="viewer-scrim">
-  <div class="modal wide">
-    <div class="m-head"><span id="v-title"></span> <a id="v-open" target="_blank" rel="noopener" style="font-weight:400;font-size:12px">open raw ↗</a><button class="x" data-close="viewer-scrim">×</button></div>
-    <div class="m-body" id="v-body"></div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-'use strict';
-let B = null;
-let openId = null;
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+{
+const STAGES = [
+  { id: 'backlog', label: 'Queued', long: 'Queued' },
+  { id: 'planning', label: 'Plan', long: 'Planning' },
+  { id: 'design', label: 'Design', long: 'Design' },
+  { id: 'in_progress', label: 'Build', long: 'Building' },
+  { id: 'qa', label: 'Test', long: 'Testing' },
+  { id: 'done', label: 'Done', long: 'Done' },
+];
+const STAGE_HINT = { backlog: 'Waiting for the PM', planning: 'Scope and research', design: 'Architecture and UX', in_progress: 'Being built', qa: 'Independent testing', done: 'Accepted by the PM' };
+const ROLE_COLORS = { pm: '#1d2bd8', researcher: '#0e7490', architect: '#a3245e', designer: '#c2410c', developer: '#157a3d', qa: '#8a5a00', cto: '#14110f' };
+const PRIO = { P0: 'Urgent', P1: 'High', P2: 'Normal', P3: 'Low' };
+const TYPES = { feature: 'Feature', bug: 'Bug', research: 'Research', chore: 'Chore' };
+const S = { b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, newType: 'feature', newPrio: 'P2', wip: 2 };
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON = {
+  check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>',
+  flag: '<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
+  file: '<svg class="i" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
+  x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  chev: '<svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="m9 6 6 6-6 6"/></svg>',
+};
 
+// ---------- time
 function ago(iso) {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  if (s < 45) return 'just now';
+  if (s < 50) return 'just now';
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   return `${Math.round(s / 86400)}d ago`;
 }
-const role = (id) => (id === 'cto' ? { id: 'cto', name: 'You (CTO)', initials: 'CTO', color: '#e7e9f0', model: '' } : B.roster.find((r) => r.id === id) || { id, name: id || 'Unassigned', initials: '—', color: '#3a4258' });
-const avatar = (id, cls = '') => { const r = role(id); return `<span class="av ${cls}" style="background:${r.color}" title="${esc(r.name)}">${esc(r.initials)}</span>`; };
-const colName = (id) => B.columns.find((c) => c.id === id)?.name || id;
-const openEsc = (t) => t.escalation && !t.escalation.answer && !t.escalation.withdrawn && t.status === 'blocked';
+function dur(ms) {
+  const m = Math.max(0, ms / 60000);
+  if (m < 1) return '<1m';
+  if (m < 60) return `${Math.round(m)}m`;
+  if (m < 1440) return `${Math.round(m / 60)}h`;
+  return `${Math.round(m / 1440)}d`;
+}
+function dayLabel(iso) {
+  const d = new Date(iso), n = new Date();
+  const k = (x) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  if (k(d) === k(n)) return 'Today';
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (k(d) === k(y)) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+}
 
-// --- tiny, escaped markdown renderer (headings, lists, code, quotes, tables, links)
+// ---------- model helpers
+const role = (id) => (id === 'cto' ? { id: 'cto', name: 'You', initials: 'You', model: '' } : S.b.roster.find((r) => r.id === id) || { id, name: id || 'Nobody', initials: '?' });
+const short = (id) => (id === 'cto' ? 'You' : id === 'pm' ? 'PM' : role(id).name.replace('Senior ', '').replace('Engineer', '').trim());
+const av = (id, cls = '', state) => `<span class="av ${cls}" style="background:${ROLE_COLORS[id] || '#666c78'}" title="${esc(role(id).name)}">${esc(id === 'cto' ? 'You' : role(id).initials)}${state ? `<span class="st ${state}"></span>` : ''}</span>`;
+const isAsk = (t) => t.escalation && !t.escalation.answer && !t.escalation.withdrawn && t.status === 'blocked';
+const stageOf = (t) => (t.status === 'blocked' ? (t.escalation?.returnTo || 'planning') : t.status);
+const stageIdx = (t) => Math.max(0, STAGES.findIndex((s) => s.id === stageOf(t)));
+const tickets = () => S.b.tickets.filter((t) => !t.archived && matches(t));
+const matches = (t) => !S.q || `${t.id} ${t.title} ${t.description}`.toLowerCase().includes(S.q.toLowerCase());
+const busy = (t) => S.b.roster.filter((r) => S.b.agents[r.id]?.ticket === t.id && S.b.agents[r.id].state !== 'idle').map((r) => r.id);
+const lastLog = (t) => [...t.log].reverse().find((l) => !['update', 'created'].includes(l.kind)) || t.log[t.log.length - 1];
+const enteredAt = (t) => (t.history?.length ? t.history[t.history.length - 1].at : t.updatedAt);
+const prioRank = { P0: 0, P1: 1, P2: 2, P3: 3 };
+const byPrio = (a, b) => prioRank[a.priority] - prioRank[b.priority] || b.updatedAt.localeCompare(a.updatedAt);
+
+/** Per stage: visited?, total time, and who logged work there. */
+function journey(t) {
+  const h = (t.history?.length ? t.history : [{ status: 'backlog', at: t.createdAt }]).map((x) => ({ ...x, st: x.status === 'blocked' ? null : x.status }));
+  const out = Object.fromEntries(STAGES.map((s) => [s.id, { visited: false, ms: 0, people: new Set() }]));
+  let cur = null;
+  h.forEach((x, i) => {
+    if (x.st) cur = x.st;
+    if (!cur || !out[cur]) return;
+    const end = h[i + 1] ? Date.parse(h[i + 1].at) : Date.now();
+    out[cur].visited = true;
+    if (cur !== 'done') out[cur].ms += end - Date.parse(x.at);
+    for (const l of t.log) {
+      const at = Date.parse(l.at);
+      if (at >= Date.parse(x.at) && at < end && l.actor !== 'cto' && !['update', 'created'].includes(l.kind)) out[cur].people.add(l.actor);
+    }
+  });
+  return out;
+}
+
+function segClass(t, i, j) {
+  const cur = stageIdx(t);
+  if (t.status === 'done') return i === 5 ? 'fin' : (j[STAGES[i].id].visited ? 'past' : 'skip');
+  if (i < cur) return j[STAGES[i].id].visited ? 'past' : 'skip';
+  if (i === cur) return `now${isAsk(t) ? ' flag' : ''}`;
+  return '';
+}
+function track(t) {
+  const j = journey(t);
+  return `<div class="track" aria-label="Stage ${stageIdx(t) + 1} of 6: ${STAGES[stageIdx(t)].long}">${STAGES.map((s, i) => {
+    const c = segClass(t, i, j);
+    const f = c.startsWith('now') ? Math.max(isAsk(t) ? 100 : 6, t.progress) : 0;
+    return `<div class="seg ${c}" style="--f:${f}%"><i></i><span>${s.label}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function statusText(t) {
+  const people = busy(t);
+  const st = STAGES[stageIdx(t)];
+  if (t.status === 'done') return `Done ${ago(enteredAt(t))}`;
+  if (isAsk(t)) return `${st.long} · paused for your decision`;
+  if (t.status === 'backlog') return `Queued ${ago(t.createdAt)} · waiting for the PM`;
+  const who = people.length ? people.map(short).join(' and ') : (t.assignee ? short(t.assignee) : 'PM');
+  return `${st.long} · ${esc(who)} ${people.length ? (people.length > 1 ? 'are' : 'is') + ' on it' : 'owns it'} · ${t.progress}% · ${dur(Date.now() - Date.parse(enteredAt(t)))} in stage`;
+}
+const prio = (p) => `<span class="prio ${p}">${PRIO[p]}</span>`;
+
+// ---------- markdown (escaped first)
 function inline(s) {
   return esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
-    .replace(/\b(T-\d+)\b/g, '<span class="tlink" data-open="$1">$1</span>');
+    .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\b(T-\d+)\b/g, '<button class="tl" data-open="$1">$1</button>');
 }
 function md(src) {
-  const lines = String(src || '').replace(/\r/g, '').split('\n');
-  let html = '', i = 0;
-  while (i < lines.length) {
-    const l = lines[i];
-    if (/^```/.test(l)) {
-      const buf = []; i++;
-      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
-      i++; html += `<pre><code>${esc(buf.join('\n'))}</code></pre>`; continue;
-    }
+  const L = String(src || '').replace(/\r/g, '').split('\n');
+  let h = '', i = 0;
+  const isList = (l) => /^\s*([-*+]|\d+[.)])\s+/.test(l);
+  while (i < L.length) {
+    const l = L[i];
     let m;
-    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; i++; continue; }
-    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
-      const ordered = /^\s*\d/.test(l); const items = [];
-      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
-      html += `<${ordered ? 'ol' : 'ul'}>${items.map((x) => `<li>${inline(x.replace(/^\[( |x)\]\s*/i, (_, c) => (c.trim() ? '☑ ' : '☐ ')))}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
-      continue;
+    if (/^```/.test(l)) { const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; h += `<pre><code>${esc(b.join('\n'))}</code></pre>`; continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { h += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; i++; continue; }
+    if (isList(l)) {
+      const ol = /^\s*\d/.test(l), it = [];
+      while (i < L.length && isList(L[i])) it.push(L[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
+      h += `<${ol ? 'ol' : 'ul'}>${it.map((x) => `<li>${inline(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`; continue;
     }
-    if (/^>\s?/.test(l)) { const buf = []; while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, '')); html += `<blockquote>${inline(buf.join(' '))}</blockquote>`; continue; }
+    if (/^>\s?/.test(l)) { const b = []; while (i < L.length && /^>\s?/.test(L[i])) b.push(L[i++].replace(/^>\s?/, '')); h += `<blockquote>${inline(b.join(' '))}</blockquote>`; continue; }
     if (/^\|.*\|\s*$/.test(l)) {
-      const rows = []; while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+      const rows = []; while (i < L.length && /^\|.*\|\s*$/.test(L[i])) rows.push(L[i++]);
       const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
       const body = rows.filter((r) => !/^\|[\s:|-]+\|\s*$/.test(r));
-      html += `<table>${body.map((r, k) => `<tr>${cells(r).map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('')}</table>`;
-      continue;
+      h += `<div class="tw"><table>${body.map((r, k) => `<tr>${cells(r).map((c) => (k ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`)).join('')}</tr>`).join('')}</table></div>`; continue;
     }
     if (!l.trim()) { i++; continue; }
-    const buf = []; while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*([-*+]|\d+[.)])\s|\|)/.test(lines[i])) buf.push(lines[i++]);
-    if (!buf.length) { buf.push(lines[i++]); }
-    html += `<p>${inline(buf.join('\n')).replace(/\n/g, '<br>')}</p>`;
+    const b = [];
+    while (i < L.length && L[i].trim() && !/^(#{1,4}\s|```|>|\|)/.test(L[i]) && !isList(L[i])) b.push(L[i++]);
+    if (!b.length) b.push(L[i++]);
+    h += `<p>${inline(b.join('\n')).replace(/\n/g, '<br>')}</p>`;
   }
-  return html;
+  return h;
 }
 
+// ---------- api
 async function api(method, path, body) {
-  const res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { toast(data.error || `Request failed (${res.status})`); throw new Error(data.error); }
-  return data;
+  const r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.error || `Something went wrong (${r.status})`, true); throw new Error(d.error); }
+  return d;
 }
-let toastTimer;
-function toast(msg, ok = false) {
-  const t = $('#toast'); t.textContent = msg; t.className = `toast${ok ? ' ok' : ''}`; t.style.display = 'block';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = 'none'), 3200);
+let tt;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = `toast${err ? ' err' : ''}`; t.style.display = 'block';
+  clearTimeout(tt); tt = setTimeout(() => (t.style.display = 'none'), 3400);
 }
 
-// --- render, preserving whatever the CTO is typing
+// ---------- render (keeps typed text, focus and scroll)
 function render() {
-  if (!B) return;
-  const kept = {}; const active = document.activeElement;
-  $$('[data-keep]').forEach((el) => (kept[el.dataset.keep] = { v: el.value, f: el === active, s: el.selectionStart, e: el.selectionEnd }));
-  const scrolls = $$('.cards, .d-body').map((el) => el.scrollTop);
-  renderHeader(); renderInbox(); renderTeam(); renderBoard(); renderDrawer();
-  $$('.cards, .d-body').forEach((el, i) => { if (scrolls[i]) el.scrollTop = scrolls[i]; });
-  $$('[data-keep]').forEach((el) => {
-    const k = kept[el.dataset.keep]; if (!k) return;
-    el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.e); } catch {} }
-  });
+  if (!S.b) return;
+  const keep = {}, act = document.activeElement;
+  $$('[data-keep]').forEach((el) => (keep[el.dataset.keep] = { v: el.value, f: el === act, a: el.selectionStart, z: el.selectionEnd }));
+  const scr = {}; $$('[data-scroll]').forEach((el) => (scr[el.dataset.scroll] = el.scrollTop));
+  $('#proj').textContent = `· ${S.b.project.name}`;
+  $$('.views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
+  $('#page').innerHTML = S.view === 'board' ? boardView() : overview();
+  renderPanel();
+  const asks = S.b.tickets.filter((t) => !t.archived && isAsk(t)).length;
+  document.title = `${asks ? `(${asks}) ` : ''}CTO Team · ${S.b.project.name}`;
+  $$('[data-keep]').forEach((el) => { const k = keep[el.dataset.keep]; if (!k) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.a, k.z); } catch {} } });
+  $$('[data-scroll]').forEach((el) => { if (scr[el.dataset.scroll]) el.scrollTop = scr[el.dataset.scroll]; });
 }
 
-function renderHeader() {
-  $('#project').textContent = `· ${B.project.name}`;
-  const live = B.tickets.filter((t) => !t.archived);
-  const needs = live.filter(openEsc).length;
-  const inflight = live.filter((t) => ['planning', 'design', 'in_progress', 'qa'].includes(t.status)).length;
-  const working = Object.values(B.agents).filter((a) => a.state === 'working').length;
-  $('#stats').innerHTML = [
-    needs ? `<span class="stat alert">⚑ <b>${needs}</b> need you</span>` : '',
-    `<span class="stat"><b>${live.filter((t) => t.status === 'backlog').length}</b> backlog</span>`,
-    `<span class="stat"><b>${inflight}</b> in flight</span>`,
-    `<span class="stat"><b>${working}</b>/${B.roster.length} working</span>`,
-    `<span class="stat"><b>${live.filter((t) => t.status === 'done').length}</b> done</span>`,
-  ].join('');
-  document.title = `${needs ? `(${needs}) ` : ''}CTO Team · ${B.project.name}`;
+function overview() {
+  const all = tickets();
+  const asks = all.filter(isAsk).sort((a, b) => a.escalation.askedAt.localeCompare(b.escalation.askedAt));
+  const flight = all.filter((t) => ['planning', 'design', 'in_progress', 'qa', 'blocked'].includes(t.status)).sort((a, b) => (isAsk(b) - isAsk(a)) || byPrio(a, b));
+  const queued = all.filter((t) => t.status === 'backlog').sort(byPrio);
+  const done = all.filter((t) => t.status === 'done').sort((a, b) => enteredAt(b).localeCompare(enteredAt(a)));
+  const week = done.filter((t) => Date.now() - Date.parse(enteredAt(t)) < 7 * 864e5).length;
+  const working = S.b.roster.filter((r) => S.b.agents[r.id]?.state === 'working').length;
+  const ev = S.b.events[S.b.events.length - 1];
+
+  let title;
+  if (!S.b.tickets.length) title = 'Your team is ready';
+  else if (asks.length) title = `${asks.length === 1 ? 'One decision needs' : `${asks.length} decisions need`} you`;
+  else if (flight.length) title = `${flight.length} ${flight.length === 1 ? 'ticket' : 'tickets'} moving, nothing needs you`;
+  else if (queued.length) title = `${queued.length} ${queued.length === 1 ? 'ticket' : 'tickets'} waiting for the PM`;
+  else title = 'All caught up';
+  const sub = S.b.tickets.length
+    ? `${working} of ${S.b.roster.length} teammates working${ev ? ` · last update ${ago(ev.at)}` : ''}`
+    : 'Add a ticket and the Product Manager takes it from there.';
+
+  const hero = `<section class="hero"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>
+    ${S.b.tickets.length ? `<div class="figs">
+      <div class="fig ${asks.length ? 'hot' : ''}"><b>${asks.length}</b><span>Need you</span></div>
+      <div class="fig"><b>${flight.length - asks.length}</b><span>In progress</span></div>
+      <div class="fig"><b>${queued.length}</b><span>Queued</span></div>
+      <div class="fig"><b>${week}</b><span>Done this week</span></div></div>` : ''}</section>`;
+
+  let main;
+  if (!S.b.tickets.length) main = emptyState();
+  else {
+    main = `
+      ${asks.length ? `<section class="sec"><div class="sec-h"><h2>Needs your decision</h2><span class="hint">Only questions the PM couldn't settle reach you</span></div>${asks.map((t) => askCard(t, true)).join('')}</section>` : ''}
+      <section class="sec"><div class="sec-h"><h2>In progress</h2><span class="n">${flight.length - asks.length}</span><span class="hint">Bar fill shows progress within the current stage</span></div>
+        ${flight.filter((t) => !isAsk(t)).length ? `<div class="list">${flight.filter((t) => !isAsk(t)).map(row).join('')}</div>` : `<p class="quiet">${queued.length ? 'Nothing in progress yet. The PM is picking up the queue.' : 'Nothing in progress.'}</p>`}</section>
+      <section class="sec"><div class="sec-h"><h2>Queued</h2><span class="n">${queued.length}</span><span class="hint">Highest priority first</span></div>
+        ${queued.length ? `<div class="mini">${queued.map((t) => `<div class="mrow" data-open="${t.id}" tabindex="0" role="button"><span class="tid">${t.id}</span><span class="mt">${esc(t.title)}</span>${prio(t.priority)}<time>${ago(t.createdAt)}</time></div>`).join('')}</div>` : '<p class="quiet">The queue is empty.</p>'}</section>
+      <section class="sec"><div class="sec-h"><h2>Done</h2><span class="n">${done.length}</span></div>
+        ${done.length ? `<div class="mini">${done.slice(0, 12).map((t) => { const r = [...t.log].reverse().find((l) => l.kind === 'result'); return `<div class="mrow" data-open="${t.id}" tabindex="0" role="button"><span class="check">${ICON.check}</span><span class="tid">${t.id}</span><span class="mt">${esc(t.title)}${r ? ` <span class="muted" style="font-weight:400">— ${esc(r.message)}</span>` : ''}</span><time>${ago(enteredAt(t))}</time></div>`; }).join('')}</div>` : '<p class="quiet">Nothing finished yet.</p>'}</section>`;
+  }
+  return `${hero}<div class="cols"><div>${main}</div><aside class="side">${teamBox()}${feedBox()}</aside></div>`;
 }
 
-function renderInbox() {
-  const items = B.tickets.filter((t) => !t.archived && openEsc(t)).sort((a, b) => a.escalation.askedAt.localeCompare(b.escalation.askedAt));
-  $('#inbox-wrap').hidden = !items.length;
-  $('#inbox').innerHTML = items.map((t) => escBlock(t, 'esc')).join('');
+function emptyState() {
+  const steps = [['You add a ticket', 'Anything from a bug to a research question.'], ['The PM plans it', 'Scope, acceptance criteria, who works on it.'], ['Specialists do it', 'Research, architecture, design, code.'], ['QA verifies it', 'Every criterion checked, with evidence.'], ['The PM accepts it', 'You are asked only about big decisions.']];
+  return `<div class="empty"><h2>Add the first ticket</h2><p>The Product Manager picks it up within seconds and runs it through the team. You can follow every step here.</p>
+    <div class="flow">${steps.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>
+    <button class="btn pri" data-act="new"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New ticket</button></div>`;
 }
 
-function escBlock(t, cls) {
+function row(t) {
+  const people = busy(t);
+  const l = lastLog(t);
+  return `<article class="trow ${isAsk(t) ? 'flag' : ''}" data-open="${t.id}" tabindex="0" role="button">
+    <div><div class="tt"><span class="tid">${t.id}</span>${esc(t.title)} ${t.priority < 'P2' ? prio(t.priority) : ''}</div>
+      <div class="ts">${people.length ? `<span class="stack-av">${people.map((p) => av(p, 's')).join('')}</span>` : t.assignee ? av(t.assignee, 's') : ''}<span>${statusText(t)}</span></div></div>
+    ${track(t)}
+    ${l ? `<div class="last">${av(l.actor, 's')}<q>${esc(l.message)}</q><time>${ago(l.at)}</time></div>` : ''}
+  </article>`;
+}
+
+function askCard(t, withTitle) {
   const e = t.escalation;
-  const rec = (e.recommendation || '').trim().toLowerCase();
-  return `<div class="${cls}">
-    <div class="esc-head">${avatar('pm', 'sm')}<span class="muted">Product Manager asks about</span><span class="tlink" data-open="${t.id}">${t.id}</span><span class="muted">${esc(t.title)}</span><span class="spacer"></span><span class="faint">${ago(e.askedAt)}</span></div>
-    <div class="esc-q">${esc(e.question)}</div>
-    ${e.context ? `<div class="esc-ctx md">${md(e.context)}</div>` : ''}
-    ${e.options?.length ? `<div class="opts">${e.options.map((o) => `<button class="opt" data-answer="${t.id}" data-value="${esc(o)}">${esc(o)}${rec && (o.toLowerCase() === rec || rec.startsWith(o.toLowerCase())) ? '<span class="rec">PM recommends</span>' : ''}</button>`).join('')}</div>` : ''}
-    ${e.recommendation ? `<div class="muted">PM recommends: <span style="color:#f7e3b5">${esc(e.recommendation)}</span></div>` : ''}
-    <div class="row"><textarea data-keep="ans-${cls}-${t.id}" placeholder="Answer in your own words (optional if you pick an option)…" rows="2"></textarea><button class="btn primary" data-answer-text="${t.id}" data-src="ans-${cls}-${t.id}">Send</button></div>
-  </div>`;
+  const rec = (e.recommendation || '').toLowerCase();
+  const pick = S.choice[t.id];
+  return `<section class="ask">
+    <div class="ask-meta"><span class="tag">${ICON.flag}Decision needed</span>${withTitle ? `<span>on <button class="tl" data-open="${t.id}">${t.id}</button> ${esc(t.title)}</span>` : ''}<span class="muted">· asked ${ago(e.askedAt)}</span></div>
+    <h3>${esc(e.question)}</h3>
+    ${e.context ? `<div class="md ctx">${md(e.context)}</div>` : ''}
+    ${e.options?.length ? `<div class="choices">${e.options.map((o, k) => `<button class="choice" data-choose="${t.id}" data-k="${k}" aria-pressed="${pick === k}"><span class="radio"></span><span>${esc(o)}</span>${rec && (rec === o.toLowerCase() || rec.startsWith(o.toLowerCase())) ? '<span class="rec">PM recommends</span>' : ''}</button>`).join('')}</div>` : ''}
+    ${e.recommendation && !(e.options || []).some((o) => rec.startsWith(o.toLowerCase())) ? `<p class="ctx">The PM recommends: ${esc(e.recommendation)}</p>` : ''}
+    <div class="reply"><textarea data-keep="ans-${t.id}-${withTitle ? 'o' : 'p'}" rows="1" placeholder="${e.options?.length ? 'Add a note (optional)' : 'Your answer'}"></textarea><button class="btn pri" data-answer="${t.id}" data-src="ans-${t.id}-${withTitle ? 'o' : 'p'}">Send answer</button></div>
+  </section>`;
 }
 
-function renderTeam() {
-  $('#team').innerHTML = B.roster.map((r) => {
-    const a = B.agents[r.id] || { state: 'idle' };
-    const t = a.ticket && B.tickets.find((x) => x.id === a.ticket);
-    return `<div class="agent ${a.state}" style="--c:${r.color}">
-      <div class="agent-top">${avatar(r.id)}<div><div class="agent-name">${esc(r.name)}</div><span class="pill ${r.model.toLowerCase()}">${esc(r.model)}</span></div></div>
-      <div class="state ${a.state}"><span class="dot"></span>${a.state === 'working' ? 'Working' : a.state === 'blocked' ? 'Blocked' : 'Idle'}${t ? ` on <span class="tlink" data-open="${t.id}">${t.id}</span>` : ''}<span class="spacer"></span><span class="faint">${a.state !== 'idle' ? ago(a.updatedAt) : ''}</span></div>
-      <div class="activity">${a.state !== 'idle' ? esc(a.activity || (t ? t.title : '')) : '<span class="faint">Available</span>'}</div>
-    </div>`;
+function teamBox() {
+  return `<section class="panelbox"><h2>Team</h2>${S.b.roster.map((r) => {
+    const a = S.b.agents[r.id] || { state: 'idle' };
+    const t = a.ticket && S.b.tickets.find((x) => x.id === a.ticket);
+    const tl = t ? `<button class="tl" data-open="${t.id}">${t.id}</button>` : '';
+    const line = a.state === 'idle' ? 'Available' : t && isAsk(t) && r.id === 'pm' ? `Waiting for your decision on ${tl}` : `${a.state === 'blocked' ? 'Blocked on' : 'On'} ${tl}${a.activity ? ` · ${esc(a.activity)}` : ''}`;
+    return `<div class="member">${av(r.id, 'l', a.state)}<div><div class="mname">${esc(r.name)}<small>${esc(r.model)}</small></div><div class="mline ${a.state === 'idle' ? 'idle' : ''}">${line}</div></div></div>`;
+  }).join('')}</section>`;
+}
+
+function feedLine(e) {
+  const t = e.ticket ? `<button class="tl" data-open="${e.ticket}">${e.ticket}</button>` : '';
+  const who = `<b>${esc(e.actor === 'cto' ? 'You' : short(e.actor))}</b>`;
+  const m = esc(e.message);
+  switch (e.type) {
+    case 'ticket.created': return `${who} added ${t} <span class="q">${m}</span>`;
+    case 'ticket.log': return `${who} ${e.kind === 'decision' ? 'decided' : e.kind === 'result' ? 'finished' : e.kind === 'blocker' ? 'is blocked' : 'updated'} ${t}: <span class="q">${m}</span>`;
+    case 'ticket.updated':
+      if (!/moved/.test(e.message) && e.actor !== 'cto' && !/priority/.test(e.message)) return null;
+      return /moved/.test(e.message) ?`${who} ${m.replace(/^.*moved (.*?) → ([^,—]*).*$/, (_, a, b) => `moved ${t} to ${b.trim()}`)}` : `${who} changed ${t}: ${m}`;
+    case 'ticket.artifact': return `${who} attached <span class="q">${m}</span> to ${t}`;
+    case 'escalation.opened': return `${who} asked you about ${t}: <span class="q">${m}</span>`;
+    case 'escalation.answered': return `${who} answered ${t}: <span class="q">${m}</span>`;
+    case 'cto.comment': return `${who} left a note on ${t}: <span class="q">${m}</span>`;
+    case 'settings.changed': return `${who} changed settings: ${m}`;
+    default: return null;
+  }
+}
+function feedBox() {
+  const items = S.b.events.slice().reverse().map((e) => ({ e, h: feedLine(e) })).filter((x) => x.h).slice(0, 60);
+  return `<section class="panelbox"><h2>Live activity</h2>${items.length ? `<div class="feed" data-scroll="feed">${items.map(({ e, h }) => `<div class="fe">${av(e.actor, 's')}<div>${h}<time>${ago(e.at)}</time></div></div>`).join('')}</div>` : '<p class="quiet">Nothing yet.</p>'}</section>`;
+}
+
+function boardView() {
+  const all = tickets();
+  const cols = STAGES.map((s) => {
+    let ts = all.filter((t) => stageOf(t) === s.id);
+    ts = s.id === 'done' ? ts.sort((a, b) => enteredAt(b).localeCompare(enteredAt(a))).slice(0, 30) : ts.sort((a, b) => (isAsk(b) - isAsk(a)) || byPrio(a, b));
+    return `<section class="kcol"><h3>${s.long}<span>${all.filter((t) => stageOf(t) === s.id).length}</span></h3><p class="kh">${STAGE_HINT[s.id]}</p><div class="kcards" data-scroll="k-${s.id}">${ts.map(kcard).join('') || ''}</div></section>`;
   }).join('');
+  const asks = all.filter(isAsk).length;
+  return `<section class="hero"><div><h1>Board</h1><p>Every open ticket by stage. Tickets waiting for you stay in their stage, marked.</p></div></section>${asks ? `<div class="banner">${ICON.flag}${asks === 1 ? 'One decision needs' : `${asks} decisions need`} you<button class="btn sm" data-view="overview">Review</button></div>` : ''}<div class="kwrap"><div class="kanban">${cols}</div></div>`;
+}
+function kcard(t) {
+  const people = busy(t);
+  const owner = people.length ? `<span class="stack-av">${people.map((p) => av(p, 's')).join('')}</span>` : t.assignee ? av(t.assignee, 's') : '';
+  return `<article class="kcard ${isAsk(t) ? 'flag' : ''}" data-open="${t.id}" tabindex="0" role="button">
+    <div class="tt"><span class="tid">${t.id}</span>${t.priority < 'P2' ? prio(t.priority) : ''}</div>
+    <div class="tt" style="margin-top:-6px">${esc(t.title)}</div>
+    ${isAsk(t) ? `<span class="flagtag">Needs your decision</span>` : ''}
+    <div class="kfoot">${owner}${t.status !== 'done' && t.status !== 'backlog' ? `<span class="bar"><i style="width:${t.progress}%"></i></span><span>${t.progress}%</span>` : `<span>${ago(t.status === 'done' ? enteredAt(t) : t.createdAt)}</span>`}</div>
+  </article>`;
 }
 
-const prioRank = { P0: 0, P1: 1, P2: 2, P3: 3 };
-function renderBoard() {
-  $('#board').innerHTML = B.columns.map((c) => {
-    let ts = B.tickets.filter((t) => t.status === c.id && !t.archived);
-    ts.sort((a, b) => (c.id === 'done' ? 0 : prioRank[a.priority] - prioRank[b.priority]) || b.updatedAt.localeCompare(a.updatedAt));
-    const total = ts.length;
-    if (c.id === 'done') ts = ts.slice(0, 25);
-    return `<div class="col ${c.id === 'blocked' && total ? 'needs' : ''}">
-      <div class="col-head" title="${esc(c.hint)}"><span class="name">${esc(c.name)}</span><span class="count">${total}</span></div>
-      <div class="cards">${ts.length ? ts.map(card).join('') : `<div class="empty">${esc(c.hint)}</div>`}</div>
-    </div>`;
-  }).join('');
-}
-
-function card(t) {
-  const r = role(t.assignee);
-  const last = [...t.log].reverse().find((l) => l.kind !== 'update') || t.log[t.log.length - 1];
-  const kids = B.tickets.filter((x) => x.parent === t.id && !x.archived);
-  return `<div class="card ${openId === t.id ? 'sel' : ''} ${openEsc(t) ? 'esc-card' : ''}" data-open="${t.id}">
-    <div class="card-top"><span class="id">${t.id}</span><span class="prio ${t.priority}">${t.priority}</span>${t.parent ? `<span class="faint">↳ ${t.parent}</span>` : ''}<span class="type">${esc(t.type)}</span></div>
-    <div class="card-title">${esc(t.title)}</div>
-    ${openEsc(t) ? '<div class="badge-esc">⚑ Waiting for your answer</div>' : ''}
-    <div class="card-who">${t.assignee ? avatar(t.assignee, 'sm') + esc(r.name) : '<span class="faint">Unassigned</span>'}${kids.length ? `<span class="spacer"></span><span class="faint">${kids.filter((k) => k.status === 'done').length}/${kids.length} sub-tasks</span>` : ''}</div>
-    ${t.progress > 0 && t.status !== 'done' ? `<div class="bar"><i style="width:${t.progress}%;background:${r.color}"></i></div>` : ''}
-    ${last ? `<div class="card-last"><span class="faint">${ago(last.at)} · ${esc(role(last.actor).name.split(' ')[0])}:</span> ${esc(last.message)}</div>` : ''}
-  </div>`;
-}
-
-function renderDrawer() {
-  const d = $('#drawer');
-  const t = openId && B.tickets.find((x) => x.id === openId);
-  if (!t) { d.classList.remove('open'); return; }
-  d.classList.add('open');
-  const r = role(t.assignee);
-  const kids = B.tickets.filter((x) => x.parent === t.id);
-  const e = t.escalation;
-  d.innerHTML = `
-    <div class="d-head">
-      <div class="row" style="align-items:center"><span class="id">${t.id}</span><span class="prio ${t.priority}">${t.priority}</span><span class="pill">${esc(t.type)}</span><span class="pill">${esc(colName(t.status))}</span><span class="spacer" style="flex:1"></span><button class="x" id="d-close" title="Close (Esc)">×</button></div>
-      <div class="d-title">${esc(t.title)}</div>
-      <div class="d-meta">${t.assignee ? avatar(t.assignee, 'sm') + `<span>${esc(r.name)}</span>` : '<span>Unassigned</span>'}
-        <span>· ${t.progress}%</span>${t.branch ? `<span>· branch <code>${esc(t.branch)}</code></span>` : ''}${t.parent ? `<span>· parent <span class="tlink" data-open="${t.parent}">${t.parent}</span></span>` : ''}
-        <span>· created by ${esc(role(t.createdBy).name)} ${ago(t.createdAt)}</span></div>
-      ${t.progress > 0 ? `<div class="bar"><i style="width:${t.progress}%;background:${r.color}"></i></div>` : ''}
-      <div class="row" style="align-items:center;flex-wrap:wrap">
-        <label class="muted">Priority <select id="d-prio">${['P0', 'P1', 'P2', 'P3'].map((p) => `<option ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-        ${t.status === 'done' ? '<button class="btn small" id="d-reopen">Reopen</button>' : ''}
-        ${t.status !== 'backlog' && t.status !== 'done' ? '<button class="btn small" id="d-backlog" title="Ask the PM to stop and park this">Park in backlog</button>' : ''}
-        <button class="btn small ghost" id="d-archive">${t.archived ? 'Unarchive' : 'Archive'}</button>
-      </div>
+// ---------- detail panel
+function renderPanel() {
+  const p = $('#panel');
+  const t = S.open && S.b.tickets.find((x) => x.id === S.open);
+  $('#veil').classList.toggle('on', !!t);
+  p.classList.toggle('on', !!t);
+  if (!t) { p.innerHTML = ''; return; }
+  const j = journey(t);
+  const kids = S.b.tickets.filter((x) => x.parent === t.id);
+  const tabs = [['overview', 'Overview'], ['files', `Deliverables${t.artifacts.length ? ` (${t.artifacts.length})` : ''}`], ['activity', `Activity (${t.log.length})`]];
+  const people = busy(t);
+  p.innerHTML = `
+    <div class="ph">
+      <div class="ph-top"><span class="tid">${t.id}</span><span>${TYPES[t.type]}</span>${prio(t.priority)}${t.parent ? `<span>Part of <button class="tl" data-open="${t.parent}">${t.parent}</button></span>` : ''}<span style="flex:1"></span><button class="btn icon" data-act="close" aria-label="Close">${ICON.x}</button></div>
+      <h2>${esc(t.title)}</h2>
+      <div class="status-line">${people.length ? `<span class="stack-av">${people.map((x) => av(x, 's')).join('')}</span>` : ''}<span>${statusText(t)}</span></div>
+      <div class="journey">${STAGES.map((s, i) => {
+        const c = segClass(t, i, j).replace('past', 'past').replace('now', 'now');
+        const x = j[s.id];
+        const f = c.startsWith('now') ? Math.max(isAsk(t) ? 100 : 6, t.progress) : 0;
+        return `<div class="jst ${c}" style="--f:${f}%"><i></i><b>${s.long}</b><small>${x.visited ? `${[...x.people].map((q) => av(q, 's')).join('')}${s.id !== 'done' && x.ms ? `<span>${dur(x.ms)}</span>` : ''}` : (c.includes('skip') ? 'Skipped' : '')}</small></div>`;
+      }).join('')}</div>
+      <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</div>
     </div>
-    <div class="d-body">
-      ${e ? (openEsc(t) ? escBlock(t, 'esc-box') : `<div class="esc-box closed"><div class="muted">Question to CTO · ${e.answer ? `answered ${ago(e.answeredAt)}` : 'withdrawn'}</div><div><b>${esc(e.question)}</b></div>${e.answer ? `<div>${avatar('cto', 'sm')} ${esc(e.answer)}</div>` : ''}</div>`) : ''}
-      <div class="section"><h3>Description</h3><div class="md">${t.description ? md(t.description) : '<span class="faint">No description.</span>'}</div></div>
-      ${t.acceptance.length ? `<div class="section"><h3>Acceptance criteria</h3><ul class="ac">${t.acceptance.map((a) => `<li><span>${inline(a)}</span></li>`).join('')}</ul></div>` : ''}
-      ${kids.length ? `<div class="section"><h3>Sub-tasks</h3><div class="arts">${kids.map((k) => `<div class="art" data-open="${k.id}"><span class="id">${k.id}</span>${esc(k.title)}<span class="path" style="direction:ltr">${esc(colName(k.status))} · ${k.progress}%</span></div>`).join('')}</div></div>` : ''}
-      ${t.artifacts.length ? `<div class="section"><h3>Deliverables</h3><div class="arts">${t.artifacts.map((a, i) => `<div class="art" data-art="${t.id}:${i}">📄 <span>${esc(a.label)}</span><span class="faint">${esc(role(a.by).name.split(' ')[0])}</span><span class="path" title="${esc(a.path)}">${esc(a.path)}</span></div>`).join('')}</div></div>` : ''}
-      <div class="section"><h3>Note to the PM</h3>
-        <div class="row"><textarea data-keep="note-${t.id}" rows="2" placeholder="Steer the work — the PM picks this up on its next check-in."></textarea><button class="btn primary" id="d-note">Send</button></div></div>
-      <div class="section"><h3>Activity</h3><div class="timeline">${[...t.log].reverse().map((l) => `
-        <div class="ev">${avatar(l.actor, 'sm')}<div><div class="ev-head"><b>${esc(role(l.actor).name)}</b><span class="kind ${esc(l.kind)}">${esc(l.kind)}</span><span class="faint">${ago(l.at)}</span></div><div class="ev-msg">${inline(l.message)}</div></div></div>`).join('')}</div></div>
+    <div class="pb" data-scroll="pb-${t.id}-${S.tab}">${S.tab === 'files' ? filesTab(t) : S.tab === 'activity' ? activityTab(t) : overviewTab(t, kids)}</div>
+    <div class="pf">
+      <label for="note-${t.id}">Note to the PM</label>
+      <div class="reply"><textarea id="note-${t.id}" data-keep="note-${t.id}" rows="1" placeholder="Steer the work. The PM picks it up on its next check-in."></textarea><button class="btn pri" data-act="note">Send</button></div>
+      <div class="acts"><select id="d-prio" aria-label="Priority">${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${k === t.priority ? 'selected' : ''}>${v} priority</option>`).join('')}</select>
+        ${t.status === 'done' ? '<button class="btn sm" data-act="reopen">Reopen</button>' : ''}
+        ${!['backlog', 'done'].includes(t.status) ? '<button class="btn sm" data-act="park">Park in queue</button>' : ''}
+        <button class="btn sm" data-act="archive">${t.archived ? 'Unarchive' : 'Archive'}</button>
+        ${t.branch ? `<span class="muted" style="font-size:13px">Branch <code>${esc(t.branch)}</code></span>` : ''}</div>
     </div>`;
 }
 
-// --- actions
-function openTicket(id) { openId = id; render(); }
-async function sendAnswer(id, text) {
-  if (!text.trim()) return toast('Write an answer or pick an option');
-  await api('POST', `/api/tickets/${id}/answer`, { actor: 'cto', answer: text.trim() });
-  $$(`[data-keep$="-${id}"]`).forEach((el) => (el.value = ''));
-  toast('Answer sent to the PM', true);
+function overviewTab(t, kids) {
+  const e = t.escalation;
+  const decisions = t.log.filter((l) => l.kind === 'decision').reverse();
+  return `
+    ${isAsk(t) ? askCard(t, false) : e ? `<div class="answered"><span class="l">${e.answer ? `You decided ${ago(e.answeredAt)}` : 'Question withdrawn by the PM'}</span><b>${esc(e.question)}</b>${e.answer ? `<span>${esc(e.answer)}</span>` : ''}</div>` : ''}
+    <div><h4>What and why</h4><div class="md">${t.description ? md(t.description) : '<p class="muted">No description yet. The PM adds scope when it triages the ticket.</p>'}</div></div>
+    ${t.acceptance.length ? `<div><h4>Done when</h4><ul class="ac">${t.acceptance.map((a) => `<li><span>${inline(a)}</span></li>`).join('')}</ul></div>` : ''}
+    ${decisions.length ? `<div><h4>Decisions the team made</h4><div class="dec">${decisions.map((d) => `<div>${esc(d.message.replace(/^Decision:\s*/i, ''))}<time>${esc(short(d.actor))} · ${ago(d.at)}</time></div>`).join('')}</div></div>` : ''}
+    ${kids.length ? `<div><h4>Sub-tasks</h4><div class="mini">${kids.map((k) => `<div class="mrow" data-open="${k.id}" tabindex="0" role="button">${k.status === 'done' ? `<span class="check">${ICON.check}</span>` : ''}<span class="tid">${k.id}</span><span class="mt">${esc(k.title)}</span><time>${STAGES[stageIdx(k)].long}</time></div>`).join('')}</div></div>` : ''}`;
+}
+
+function filesTab(t) {
+  if (!t.artifacts.length) return '<p class="quiet">No deliverables yet. Research notes, designs, architecture docs and QA reports appear here as the team attaches them.</p>';
+  return `<div class="files">${t.artifacts.map((a, n) => {
+    const k = `${t.id}:${n}`, open = S.files[k], pv = S.prev[k];
+    const name = a.path.split(/[\\/]/).pop();
+    return `<div class="file"><button class="file-h" data-file="${k}" aria-expanded="${!!open}">${ICON.file}<span><span class="fn">${esc(a.label)}</span><br><span class="muted" style="font-size:13px">${esc(a.kind === 'url' ? a.path : name)}</span></span><span class="fm">${esc(short(a.by))} · ${ago(a.at)}</span>${ICON.chev}</button>
+      ${open ? `<div class="file-b">${pv ? pv : '<p class="quiet">Loading…</p>'}${a.kind === 'file' ? `<p style="margin-top:10px;font-size:13px"><a href="/api/tickets/${t.id}/artifacts/${n}" target="_blank" rel="noopener">Open in a new tab</a></p>` : ''}</div>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+
+async function loadFile(k) {
+  const [id, n] = k.split(':');
+  const t = S.b.tickets.find((x) => x.id === id), a = t.artifacts[n];
+  if (a.kind === 'url') { S.prev[k] = `<p><a href="${esc(a.path)}" target="_blank" rel="noopener">${esc(a.path)}</a></p>`; return render(); }
+  const url = `/api/tickets/${id}/artifacts/${n}`, ext = (a.path.split('.').pop() || '').toLowerCase();
+  if (['html', 'htm', 'svg'].includes(ext)) S.prev[k] = `<iframe sandbox="allow-scripts" src="${url}" title="${esc(a.label)}"></iframe>`;
+  else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) S.prev[k] = `<img src="${url}" alt="${esc(a.label)}">`;
+  else {
+    const r = await fetch(url); const txt = await r.text();
+    if (!r.ok) { let m = txt; try { m = JSON.parse(txt).error; } catch {} S.prev[k] = `<p class="quiet">${esc(m)}</p>`; }
+    else S.prev[k] = ['md', 'markdown'].includes(ext) ? `<div class="md">${md(txt)}</div>` : `<div class="md"><pre><code>${esc(txt)}</code></pre></div>`;
+  }
+  render();
+}
+
+function activityTab(t) {
+  const label = { created: 'created', update: 'changed', note: '', progress: 'progress', decision: 'decision', handoff: 'handoff', result: 'result', blocker: 'blocked', comment: 'note', escalation: 'asked you', answer: 'your answer', artifact: 'attached' };
+  let day = '';
+  return t.log.slice().reverse().map((l) => {
+    const d = dayLabel(l.at), head = d !== day ? `<div class="day">${d}</div>` : '';
+    day = d;
+    return `${head}<div class="ev">${av(l.actor, 's')}<div><div class="ev-h"><b>${esc(l.actor === 'cto' ? 'You' : role(l.actor).name)}</b>${label[l.kind] ? `<span class="kind ${l.kind}">${label[l.kind]}</span>` : ''}<span>${new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div><div class="ev-m">${inline(l.message)}</div></div></div>`;
+  }).join('');
+}
+
+// ---------- actions
+function open(id) { if (S.open !== id) { S.open = id; S.tab = 'overview'; } render(); setTimeout(() => $('#panel .ph .btn')?.focus({ preventScroll: true }), 50); }
+function close() { S.open = null; render(); }
+async function answer(id, src) {
+  const t = S.b.tickets.find((x) => x.id === id);
+  const k = S.choice[id];
+  const opt = k !== undefined ? t.escalation.options[k] : '';
+  const note = ($(`[data-keep="${src}"]`)?.value || '').trim();
+  const text = [opt, note].filter(Boolean).join(' — ');
+  if (!text) return toast(t.escalation.options?.length ? 'Pick an option or write an answer' : 'Write an answer first', true);
+  await api('POST', `/api/tickets/${id}/answer`, { actor: 'cto', answer: text });
+  delete S.choice[id];
+  $$(`[data-keep^="ans-${id}-"]`).forEach((el) => (el.value = ''));
+  toast('Answer sent. The PM is picking it up.');
 }
 
 document.addEventListener('click', async (ev) => {
-  const el = ev.target.closest('[data-open],[data-answer],[data-answer-text],[data-art],[data-close],#d-close,#d-reopen,#d-backlog,#d-archive,#d-note');
+  const el = ev.target.closest('[data-open],[data-act],[data-choose],[data-answer],[data-tab],[data-file],[data-close],[data-view],[data-type],[data-prio],[data-wip]');
   if (!el) return;
-  if (el.dataset.close) return $(`#${el.dataset.close}`).classList.remove('open');
-  if (el.id === 'd-close') { openId = null; return render(); }
-  if (el.dataset.answer) return sendAnswer(el.dataset.answer, el.dataset.value);
-  if (el.dataset.answerText) return sendAnswer(el.dataset.answerText, $(`[data-keep="${el.dataset.src}"]`)?.value || '');
-  if (el.dataset.art) return viewArtifact(...el.dataset.art.split(':'));
-  if (el.id === 'd-reopen') return api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', status: 'backlog', note: 'Reopened by the CTO' });
-  if (el.id === 'd-backlog') return api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', status: 'backlog', note: 'Parked by the CTO' });
-  if (el.id === 'd-archive') { const t = B.tickets.find((x) => x.id === openId); await api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) openId = null; return render(); }
-  if (el.id === 'd-note') {
-    const ta = $(`[data-keep="note-${openId}"]`); const msg = ta.value.trim(); if (!msg) return;
-    await api('POST', `/api/tickets/${openId}/log`, { actor: 'cto', message: msg, kind: 'comment' }); ta.value = ''; return toast('Note sent to the PM', true);
+  if (el.dataset.view) { S.view = el.dataset.view; localStorage.setItem('ctoteam.view', S.view); return render(); }
+  if (el.dataset.close) return $(`#${el.dataset.close}`).classList.remove('on');
+  if (el.dataset.type) { S.newType = el.dataset.type; return segs(); }
+  if (el.dataset.prio) { S.newPrio = el.dataset.prio; return segs(); }
+  if (el.dataset.wip) { S.wip = Number(el.dataset.wip); return segs(); }
+  if (el.dataset.choose) { const k = Number(el.dataset.k); S.choice[el.dataset.choose] = S.choice[el.dataset.choose] === k ? undefined : k; return render(); }
+  if (el.dataset.answer) return answer(el.dataset.answer, el.dataset.src);
+  if (el.dataset.tab) { S.tab = el.dataset.tab; return render(); }
+  if (el.dataset.file) { const k = el.dataset.file; S.files[k] = !S.files[k]; render(); if (S.files[k] && !S.prev[k]) loadFile(k); return undefined; }
+  if (el.dataset.open) return open(el.dataset.open);
+  const a = el.dataset.act;
+  if (a === 'new') return openNew();
+  if (a === 'close') return close();
+  if (a === 'note') {
+    const ta = $(`[data-keep="note-${S.open}"]`), msg = ta.value.trim();
+    if (!msg) return toast('Write a note first', true);
+    await api('POST', `/api/tickets/${S.open}/log`, { actor: 'cto', message: msg, kind: 'comment' });
+    ta.value = ''; return toast('Note sent to the PM');
   }
-  if (el.dataset.open) return openTicket(el.dataset.open);
+  if (a === 'reopen') return api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', status: 'backlog', note: 'Reopened by the CTO' });
+  if (a === 'park') return api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', status: 'backlog', note: 'Parked by the CTO' });
+  if (a === 'archive') { const t = S.b.tickets.find((x) => x.id === S.open); await api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) close(); return undefined; }
+  return undefined;
 });
-document.addEventListener('change', (ev) => {
-  if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', priority: ev.target.value });
-});
+document.addEventListener('change', (ev) => { if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
+$('#veil').onclick = close;
+$('#q').addEventListener('input', (e) => { S.q = e.target.value; render(); });
+$('#b-new').onclick = openNew;
+$('#b-settings').onclick = () => { S.wip = S.b.settings.wipLimit; $('#s-pr').checked = !!S.b.settings.allowPR; segs(); $('#m-set').classList.add('on'); };
+$('#s-go').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: S.wip, allowPR: $('#s-pr').checked }); $('#m-set').classList.remove('on'); toast('Settings saved'); };
+$('#n-go').onclick = createTicket;
 
-async function viewArtifact(id, n) {
-  const t = B.tickets.find((x) => x.id === id); const a = t.artifacts[n];
-  $('#v-title').textContent = a.label;
-  const body = $('#v-body');
-  if (a.kind === 'url') { window.open(a.path, '_blank', 'noopener'); return; }
-  const url = `/api/tickets/${id}/artifacts/${n}`;
-  $('#v-open').href = url;
-  const ext = (a.path.split('.').pop() || '').toLowerCase();
-  if (['html', 'htm', 'svg'].includes(ext)) body.innerHTML = `<iframe class="viewer" sandbox="allow-scripts" src="${url}"></iframe>`;
-  else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) body.innerHTML = `<img class="viewer" src="${url}" alt="">`;
-  else {
-    body.innerHTML = '<div class="muted">Loading…</div>';
-    const res = await fetch(url); const txt = await res.text();
-    if (!res.ok) { body.innerHTML = `<div class="muted">${esc((() => { try { return JSON.parse(txt).error; } catch { return txt; } })())}</div>`; }
-    else body.innerHTML = ext === 'md' || ext === 'markdown' ? `<div class="md">${md(txt)}</div>` : `<div class="md"><pre><code>${esc(txt)}</code></pre></div>`;
-  }
-  $('#viewer-scrim').classList.add('open');
+function segs() {
+  $('#n-type').innerHTML = Object.entries(TYPES).map(([k, v]) => `<button type="button" data-type="${k}" aria-pressed="${S.newType === k}">${v}</button>`).join('');
+  $('#n-prio').innerHTML = Object.entries(PRIO).map(([k, v]) => `<button type="button" data-prio="${k}" aria-pressed="${S.newPrio === k}">${v}</button>`).join('');
+  $('#s-wip').innerHTML = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-wip="${n}" aria-pressed="${S.wip === n}">${n}</button>`).join('');
 }
-
-function openNew() { $('#new-scrim').classList.add('open'); setTimeout(() => $('#n-title').focus(), 30); }
+function openNew() { segs(); $('#m-new').classList.add('on'); setTimeout(() => $('#n-title').focus(), 20); }
 async function createTicket() {
-  const title = $('#n-title').value.trim(); if (!title) return toast('Give the ticket a title');
-  const t = await api('POST', '/api/tickets', { actor: 'cto', title, description: $('#n-desc').value, type: $('#n-type').value, priority: $('#n-prio').value, acceptance: $('#n-ac').value });
+  const title = $('#n-title').value.trim();
+  if (!title) { $('#n-title').focus(); return toast('Give the ticket a title', true); }
+  const t = await api('POST', '/api/tickets', { actor: 'cto', title, description: $('#n-desc').value, type: S.newType, priority: S.newPrio, acceptance: $('#n-ac').value });
   ['#n-title', '#n-desc', '#n-ac'].forEach((s) => ($(s).value = ''));
-  $('#new-scrim').classList.remove('open');
-  toast(`${t.id} created — the PM will pick it up`, true);
+  S.newType = 'feature'; S.newPrio = 'P2';
+  $('#m-new').classList.remove('on');
+  toast(`${t.id} added. The PM will pick it up.`);
 }
-$('#btn-new').onclick = openNew;
-$('#n-create').onclick = createTicket;
-$('#btn-settings').onclick = () => { $('#s-wip').value = B.settings.wipLimit; $('#s-pr').checked = !!B.settings.allowPR; $('#settings-scrim').classList.add('open'); };
-$('#s-save').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: $('#s-wip').value, allowPR: $('#s-pr').checked }); $('#settings-scrim').classList.remove('open'); toast('Settings saved', true); };
 
 document.addEventListener('keydown', (e) => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-  if (e.key === 'Escape') { const open = $$('.scrim.open'); if (open.length) open.forEach((s) => s.classList.remove('open')); else if (openId) { openId = null; render(); } }
-  else if ((e.key === 'n' || e.key === 'N') && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openNew(); }
-  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('#new-scrim').classList.contains('open')) createTicket();
+  if (e.key === 'Escape') { const m = $$('.modal.on'); if (m.length) m.forEach((x) => x.classList.remove('on')); else if (S.open) close(); return; }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('#m-new').classList.contains('on')) return createTicket();
+  if (e.key === 'Enter' && !typing && document.activeElement?.dataset?.open) { e.preventDefault(); return open(document.activeElement.dataset.open); }
+  if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === 'n') { e.preventDefault(); openNew(); }
+    else if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+  }
+  return undefined;
 });
-$$('.scrim').forEach((s) => s.addEventListener('mousedown', (e) => { if (e.target === s) s.classList.remove('open'); }));
+$$('.modal').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) m.classList.remove('on'); }));
 
 function connect() {
   const es = new EventSource('/api/stream');
-  es.addEventListener('board', (e) => { B = JSON.parse(e.data); render(); $('#live').classList.add('on'); $('#live-text').textContent = 'live'; });
-  es.onerror = () => { $('#live').classList.remove('on'); $('#live-text').textContent = 'reconnecting…'; };
+  es.addEventListener('board', (e) => { S.b = JSON.parse(e.data); render(); $('#live').classList.add('on'); $('#live-t').textContent = 'Live'; });
+  es.onerror = () => { $('#live').classList.remove('on'); $('#live-t').textContent = 'Reconnecting'; };
 }
 connect();
 setInterval(render, 30000);
+}
 </script>
 </body>
 </html>
