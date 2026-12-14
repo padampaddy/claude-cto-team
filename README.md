@@ -83,7 +83,7 @@ The team follows your repository's own rules: every agent reads `CLAUDE.md` / `A
 The PM and agents drive the board with `skills/cto-team/scripts/board.mjs`, which you can use too:
 
 ```bash
-node board.mjs start | stop | url | ls | show T-3 | inbox | wait
+node board.mjs start | stop | url | ls | report | show T-3 | inbox | wait
 node board.mjs create "Add CSV export" --priority P1 --as cto
 node board.mjs help
 ```

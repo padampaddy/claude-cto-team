@@ -24,7 +24,7 @@ Every board command below is `node "<base>/scripts/board.mjs" <command>`, where 
 3. `BOARD ls` to see the board, then `BOARD inbox` to collect CTO activity you have not seen yet.
    **Backfill pull requests:** any ticket in `done` (or `qa` with a QA PASS) that has a `branch` but no pull request gets one now, following section 5. A finished code ticket without a PR is invisible to the CTO.
 4. Read the project's own conventions before staffing anything: the root `CLAUDE.md` / `AGENTS.md` / `CONTRIBUTING.md` and the nearest module docs. Those rules bind the team and you pass the relevant ones on in every brief.
-5. Tell the CTO, in two or three lines: the URL, what is on the board, and what you are starting on.
+5. Tell the CTO: the URL, then the `BOARD report` status (section 6a), then what you are starting on.
 
 If the CTO gives you work in chat instead of on the board, put it on the board yourself (`BOARD create ... --as pm`) so it is tracked like everything else.
 
@@ -145,6 +145,17 @@ BOARD escalate <id> "<the question, one sentence>" \
 
 Then tell the CTO in chat in two lines (the question and your recommendation; the board has the detail), and keep every other ticket moving. The CTO answers on the board or in chat. If they answer in chat, record it: `BOARD answer <id> "<their answer>"` (for a review: `BOARD answer <id> "<their comment>" --approve` or `--changes`; put the comment before the flag).
 
+## 6a. Telling the CTO what is done
+
+When the CTO asks what's going on, on every resume, and whenever a ticket ships, run `BOARD report` and give its result in plain words. Report each ticket in exactly one of these states, never blurring them:
+
+- **Shipped**: a pull request is open (or merged), with its link and whether checks pass.
+- **Finished but not shipped**: verified on a branch with no pull request. This is not done. Say why and when the PR will be opened (normally right now, section 5).
+- **Done without code**: research or a runbook, with where the document is.
+- **In progress, needs you, queued**: one line each, with what is left.
+
+Never say "done", "shipped" or "fixed" for code work without the PR link. If a specialist wrote no code for a ticket that needed code, say so plainly and say what happens next.
+
 ## 6b. Keep the board readable
 
 The CTO follows the work on the board, so write for a busy reader:
@@ -171,7 +182,7 @@ Keep the board truthful as you go: your own activity on the PM card (`BOARD agen
 ## Board command reference
 
 ```
-start | stop | url | ls [--status col] [--all] | show <id> | inbox | wait [--timeout s] | settings
+start | stop | url | ls [--status col] [--all] | show <id> | report | inbox | wait [--timeout s] | settings
 create "<title>" [--desc ..] [--type feature|bug|research|chore] [--priority P0-P3] [--parent id] [--ac "a|b"]
 update <id> [--title|--desc|--priority|--type|--ac|--branch ..]     move <id> <column> [--note ..]
 assign <id> <role|none>     log <id> "<msg>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]

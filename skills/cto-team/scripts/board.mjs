@@ -34,6 +34,7 @@ Reading
   inbox                                    new CTO activity since you last looked (non-blocking)
   wait [--timeout 1800]                    block until the CTO does something, then print it
   settings                                 print board settings
+  report                                   plain status report for the CTO: what shipped, what didn't, what's next
 
 Writing
   create "<title>" [--desc ..] [--type feature|bug|research|chore] [--priority P0-P3]
@@ -212,6 +213,28 @@ async function ls() {
   }
 }
 
+async function report() {
+  const b = await api('GET', '/api/board');
+  const live = b.tickets.filter((t) => !t.archived);
+  const pend = (t) => t.escalation && !t.escalation.answer && !t.escalation.withdrawn && t.status === 'blocked';
+  const line = (t, extra = '') => `  ${t.id}  ${one(t.title, 70)}${extra}\n      ${one(t.summary || ([...t.log].reverse().find((l) => !['update', 'created'].includes(l.kind)) || {}).message || '', 150)}`;
+  const prTxt = (p) => {
+    const c = p.checks;
+    const ck = !c || !c.total ? 'no checks yet' : c.failed ? `${c.failed} checks failing` : c.pending ? 'checks running' : 'checks passing';
+    return `PR #${p.number} ${p.state === 'MERGED' ? 'merged' : p.state === 'CLOSED' ? 'closed' : `open, ${ck}`} — ${p.url}`;
+  };
+  const groups = [
+    ['NEEDS YOU', live.filter(pend), (t) => line(t, ` — ${t.escalation.kind === 'review' ? 'review' : 'decision'}: ${one(t.escalation.question, 90)}`)],
+    ['SHIPPED AS A PULL REQUEST', live.filter((t) => t.pr && !pend(t)), (t) => line(t, `\n      ${prTxt(t.pr)}`)],
+    ['FINISHED BUT NOT SHIPPED (no pull request yet)', live.filter((t) => t.status === 'done' && t.branch && !t.pr), (t) => line(t, ` — branch ${t.branch}`)],
+    ['DONE WITHOUT CODE (research, runbooks)', live.filter((t) => t.status === 'done' && !t.branch && !t.pr), (t) => line(t)],
+    ['IN PROGRESS', live.filter((t) => ['planning', 'design', 'in_progress', 'qa'].includes(t.status) && !t.pr), (t) => line(t, ` — ${colName(t.status)}, ${roleName(t.assignee)}, ${t.progress}%`)],
+    ['QUEUED', live.filter((t) => t.status === 'backlog'), (t) => `  ${t.id}  ${t.priority} ${one(t.title, 80)}`],
+  ];
+  console.log(`Status for ${b.project.name} — ${new Date().toLocaleString()}`);
+  for (const [name, ts, fmt] of groups) if (ts.length) console.log(`\n${name} (${ts.length})\n${ts.map(fmt).join('\n')}`);
+}
+
 async function show() {
   const t = await api('GET', `/api/tickets/${need(pos[0], 'ticket id')}`);
   console.log(`${t.id}  ${t.title}`);
@@ -280,6 +303,7 @@ async function run() {
     case 'ls': case 'board': case 'list': return ls();
     case 'show': return show();
     case 'inbox': return inbox();
+    case 'report': return report();
     case 'wait': return wait();
     case 'create': {
       const t = await api('POST', '/api/tickets', {
