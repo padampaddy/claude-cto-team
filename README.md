@@ -7,7 +7,7 @@ You are the **CTO**. You add tickets to a live local kanban board, and an autono
 | **Product Manager** (the orchestrator) | Opus | Triage, scope, acceptance criteria, staffing, acceptance. The only one who talks to you. |
 | **Market Researcher** | Sonnet | Competitors, market sizing, user and demand evidence, pricing, build-vs-buy. Sourced. |
 | **Systems Architect** | Opus | Design docs and ADRs grounded in your codebase, failure modes, file-level test-first plans. |
-| **UI/UX Designer** | Sonnet | Flows, every screen state, real copy, WCAG 2.2 AA, mockups as images (PNG per screen and state). |
+| **UI/UX Designer** | Sonnet | Flows, every screen state, real copy, WCAG 2.2 AA, mockups as images (PNG per screen and state, generated with Nano Banana 3 via OpenRouter). |
 | **Senior Full-Stack Developer** | Sonnet | Test-first implementation on a ticket branch in an isolated git worktree. |
 | **QA Engineer** | Sonnet | Independent verification against acceptance criteria, with evidence, plus regression tests. |
 
@@ -50,6 +50,10 @@ The board can be reached from anywhere behind a Cloudflare login:
 The board server then runs the tunnel itself and checks the Cloudflare Access token on every remote request, so a request without a valid login is refused even if it reaches the tunnel. Until the AUD is set, remote requests are refused. Stopping the board, starting PM terminals and changing remote settings only work on the computer itself.
 
 It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
+
+### Mockups (Nano Banana 3 via OpenRouter)
+
+The designer generates its mockups as images: `board.mjs mockup <ticket> "<screen, state, copy>" --ref current-screen.png` sends the prompt and screenshots of the current product to `google/gemini-nano-banana-3` on OpenRouter, saves the PNG under `.cto-team/mockups/`, and attaches it to the ticket. It needs an OpenRouter key in `OPENROUTER_API_KEY` or `OPEN_ROUTER_API_KEY`, from the environment or the project's `.env`. `--model` picks another OpenRouter image model; without a key the designer falls back to annotated screenshots.
 
 ## Install
 

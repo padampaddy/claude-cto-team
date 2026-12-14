@@ -96,7 +96,7 @@ The CTO follows progress through what is attached to tickets. Every brief to the
 ```
 EVIDENCE: attach as you go. UI changes: screenshots of each changed screen and state (BOARD shot <id> <png> "<what it shows>").
 Tests: save the run to a file and attach it (--kind evidence). QA: one screenshot per acceptance criterion, plus the report (--kind qa).
-Design: one PNG mockup per screen and state (--kind mockup), plus the spec. Images only: no full HTML pages or prototypes.
+Design: one PNG mockup per screen and state, generated with BOARD mockup <id> "<prompt>" --ref <current screen>.png (Nano Banana 3 via OpenRouter), plus the spec. Images only: no full HTML pages or prototypes.
 ```
 
 - Tell them how this project takes screenshots: its own browser skill or scripts if CLAUDE.md names one, otherwise Playwright (`npx playwright screenshot --full-page <url> <file.png>`) against the dev server.
@@ -227,7 +227,7 @@ search "<words>" [--status done] [--page N]   (ls shows live work only; search f
 docs [--kind k] [--ticket id]   doc search "<words>"   doc show <D-n>   decisions
 doc new "<title>" --file <path> [--kind wiki|research|design|mockup|qa|runbook|report] [--ticket id]   doc update <D-n> --file <path> --note ".."
 done <id> "<summary>" [--waive "<why>"]   (code tickets wait in Shipping until CI passes)
-shot <id> <png> "<what it shows>"   artifact <id> <path> "<label>" [--kind evidence|qa|mockup|..] [--caption ..]
+shot <id> <png> "<what it shows>"   mockup <id> "<screen, state, copy>" [--ref current.png] [--aspect 16:9]   artifact <id> <path> "<label>" [--kind evidence|qa|mockup|..] [--caption ..]
 progress <id> <N> "<msg>"   artifact <id> <path> "<label>"   agent <role> working|idle|blocked [--ticket id] [--activity ..]
 escalate <id> "<q>" --context .. --options "A|B" --recommend ..   answer <id> "<text>" [--approve|--changes]   done <id> "<summary>"   archive <id>
 ```
