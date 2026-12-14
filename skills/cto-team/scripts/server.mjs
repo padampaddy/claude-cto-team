@@ -4,11 +4,12 @@
 //
 //   node server.mjs --data <project>/.cto-team [--port 4747] [--name "Project"] [--strict-port]
 import http from 'node:http';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, PRIORITIES, TYPES, parseArgs, nowIso,
+  ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, PRIORITIES, TYPES, VERSION, parseArgs, nowIso,
 } from './common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,7 @@ function freshBoard() {
   return {
     version: 1,
     project: { name: typeof args.name === 'string' ? args.name : path.basename(PROJECT_ROOT), root: PROJECT_ROOT },
-    settings: { wipLimit: 2, allowPR: false },
+    settings: { wipLimit: 2, openPRs: true },
     seq: 0,
     nextId: 1,
     tickets: [],
@@ -47,6 +48,9 @@ function migrate(b) {
   const out = { ...base, ...b, settings: { ...base.settings, ...(b.settings || {}) } };
   out.project = { ...base.project, ...(b.project || {}), root: PROJECT_ROOT };
   if (typeof args.name === 'string') out.project.name = args.name;
+  // allowPR (off by default) became openPRs (on by default): finished work always lands as a pull request.
+  if (out.settings.openPRs === undefined) out.settings.openPRs = true;
+  delete out.settings.allowPR;
   out.agents = out.agents || {};
   for (const r of ROSTER) {
     if (!out.agents[r.id]) out.agents[r.id] = { state: 'idle', ticket: null, activity: '', updatedAt: nowIso() };
@@ -56,6 +60,8 @@ function migrate(b) {
     t.artifacts = t.artifacts || [];
     t.acceptance = t.acceptance || [];
     t.history = t.history || [{ status: 'backlog', at: t.createdAt, by: t.createdBy }];
+    t.summary = t.summary || '';
+    t.pr = t.pr || null;
   }
   return out;
 }
@@ -131,7 +137,7 @@ function publicBoard() {
     events: board.events.slice(-150),
     roster: ROSTER,
     columns: COLUMNS,
-    server: { pid: process.pid, port: activePort, startedAt, dataDir: DATA_DIR },
+    server: { version: VERSION, pid: process.pid, port: activePort, startedAt, dataDir: DATA_DIR },
   };
 }
 
@@ -211,6 +217,8 @@ function createTicket(body) {
     createdAt: nowIso(),
     updatedAt: nowIso(),
     archived: false,
+    summary: '',
+    pr: null,
     escalation: null,
     artifacts: [],
     log: [],
@@ -235,6 +243,7 @@ function patchTicket(id, body) {
     t.priority = body.priority;
   }
   if (body.acceptance !== undefined) { t.acceptance = list(body.acceptance); changes.push('acceptance criteria'); }
+  if (body.summary !== undefined) { t.summary = str(body.summary, 400).trim(); changes.push(`status: ${t.summary}`); }
   if (body.branch !== undefined) { t.branch = str(body.branch, 300) || null; changes.push(`branch → ${t.branch}`); }
   if (body.progress !== undefined) {
     const p = Math.max(0, Math.min(100, Math.round(Number(body.progress))));
@@ -304,7 +313,12 @@ function escalate(id, body) {
   const question = str(body.question, 1000).trim();
   if (!question) bad('question is required');
   if (t.escalation && !t.escalation.answer && !t.escalation.withdrawn) bad(`${t.id} already has an open question for the CTO`);
+  const kind = body.kind === 'review' ? 'review' : 'question';
   t.escalation = {
+    kind,
+    reasons: list(body.reasons).slice(0, 8),
+    links: list(body.links).slice(0, 8),
+    decision: null,
     question,
     context: str(body.context, 6000),
     options: list(body.options).slice(0, 6),
@@ -316,23 +330,31 @@ function escalate(id, body) {
   };
   t.status = 'blocked';
   enterStage(t, 'pm');
-  addLog(t, 'pm', 'escalation', `Asked the CTO: ${question}`);
-  setAgent('pm', { state: 'blocked', ticket: t.id, activity: `Waiting on CTO: ${question.slice(0, 200)}` });
-  emit('escalation.opened', 'pm', t.id, question);
+  addLog(t, 'pm', 'escalation', kind === 'review' ? `Asked the CTO to review: ${question}` : `Asked the CTO: ${question}`);
+  setAgent('pm', { state: 'blocked', ticket: t.id, activity: `Waiting on CTO ${kind === 'review' ? 'review' : 'decision'}: ${question.slice(0, 200)}` });
+  emit('escalation.opened', 'pm', t.id, question, { kind });
   return t;
 }
 
 function answer(id, body) {
   const t = ticketOr404(id);
-  const text = str(body.answer, 6000).trim();
-  if (!text) bad('answer is required');
   if (!t.escalation || t.escalation.answer) bad(`${t.id} has no open question`);
+  const note = str(body.answer, 6000).trim();
+  let text = note;
+  if (t.escalation.kind === 'review') {
+    const decision = oneOf(body.decision, ['approved', 'changes'], null);
+    if (!decision) bad('a review needs decision "approved" or "changes"');
+    if (decision === 'changes' && !note) bad('say what should change');
+    t.escalation.decision = decision;
+    text = decision === 'approved' ? `Approved${note ? ` — ${note}` : ''}` : `Changes requested: ${note}`;
+  }
+  if (!text) bad('answer is required');
   t.escalation.answer = text;
   t.escalation.answeredAt = nowIso();
   if (t.status === 'blocked') { t.status = t.escalation.returnTo || 'planning'; enterStage(t, 'cto'); }
   addLog(t, 'cto', 'answer', `CTO answered: ${text}`);
   if (board.agents.pm?.ticket === t.id) setAgent('pm', { state: 'working', activity: `Acting on CTO answer for ${t.id}` });
-  emit('escalation.answered', 'cto', t.id, text, { question: t.escalation.question });
+  emit('escalation.answered', 'cto', t.id, text, { question: t.escalation.question, kind: t.escalation.kind || 'question', decision: t.escalation.decision });
   return t;
 }
 
@@ -356,13 +378,77 @@ function patchSettings(body) {
     board.settings.wipLimit = n;
     changes.push(`WIP limit ${n}`);
   }
-  if (body.allowPR !== undefined) {
-    board.settings.allowPR = body.allowPR === true || body.allowPR === 'true';
-    changes.push(board.settings.allowPR ? 'PM may push branches and open PRs' : 'PM keeps work on local branches');
+  if (body.openPRs !== undefined) {
+    board.settings.openPRs = body.openPRs === true || body.openPRs === 'true';
+    changes.push(board.settings.openPRs ? 'finished work is opened as pull requests' : 'finished work stays on local branches');
   }
   if (changes.length) emit('settings.changed', actor, null, changes.join(', '));
   return board.settings;
 }
+
+// ---------------------------------------------------------------- pull requests
+
+const PR_FIELDS = 'number,title,state,isDraft,url,headRefName,baseRefName,additions,deletions,changedFiles,reviewDecision,mergeable,statusCheckRollup,mergedAt';
+const BAD = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
+let ghMissing = false;
+const prBusy = new Set();
+
+function summarizeChecks(rollup = []) {
+  const out = { total: rollup.length, passed: 0, failed: 0, pending: 0, failing: [] };
+  for (const c of rollup) {
+    const verdict = c.conclusion || c.state || '';
+    const running = c.status ? c.status !== 'COMPLETED' : ['PENDING', 'EXPECTED'].includes(c.state);
+    if (running) out.pending++;
+    else if (BAD.has(verdict)) { out.failed++; out.failing.push(c.name || c.context || 'check'); }
+    else out.passed++;
+  }
+  out.failing = out.failing.slice(0, 6);
+  return out;
+}
+
+function setPr(id, body) {
+  const t = ticketOr404(id);
+  const actor = actorOf(body, 'pm');
+  const url = str(body.url, 500).trim();
+  const m = url.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/i);
+  if (!m) bad('url must be a GitHub pull request URL');
+  const same = t.pr && t.pr.url === url;
+  t.pr = { ...(same ? t.pr : {}), url, repo: m[1], number: Number(m[2]), state: same ? t.pr.state : 'OPEN' };
+  addLog(t, actor, 'pr', `Opened pull request #${m[2]}`);
+  emit('ticket.pr', actor, t.id, `Pull request #${m[2]}`, { url });
+  setTimeout(() => refreshPr(t), 10);
+  return t;
+}
+
+function refreshPr(t) {
+  if (!t.pr || ghMissing || prBusy.has(t.id)) return;
+  prBusy.add(t.id);
+  execFile('gh', ['pr', 'view', t.pr.url, '--json', PR_FIELDS], { cwd: PROJECT_ROOT, timeout: 30000, windowsHide: true }, (err, stdout) => {
+    prBusy.delete(t.id);
+    const before = JSON.stringify(t.pr);
+    if (err) {
+      if (err.code === 'ENOENT') ghMissing = true;
+      t.pr.error = err.code === 'ENOENT' ? 'Install and sign in to the GitHub CLI (gh) to see PR status here' : 'Could not read the PR from GitHub';
+    } else {
+      try {
+        const d = JSON.parse(stdout);
+        const wasMerged = t.pr.state === 'MERGED';
+        Object.assign(t.pr, {
+          title: d.title, state: d.state, draft: d.isDraft, branch: d.headRefName, base: d.baseRefName,
+          additions: d.additions, deletions: d.deletions, files: d.changedFiles, review: d.reviewDecision || null,
+          mergeable: d.mergeable, mergedAt: d.mergedAt || null, checks: summarizeChecks(d.statusCheckRollup), error: null,
+        });
+        if (!wasMerged && d.state === 'MERGED') { addLog(t, 'pm', 'pr', `Pull request #${t.pr.number} was merged`); emit('pr.merged', 'pm', t.id, `#${t.pr.number} merged`); }
+      } catch { t.pr.error = 'Unexpected reply from gh'; }
+    }
+    t.pr.checkedAt = nowIso();
+    if (JSON.stringify({ ...t.pr, checkedAt: 0 }) !== JSON.stringify({ ...JSON.parse(before), checkedAt: 0 })) commit();
+  });
+}
+
+setInterval(() => {
+  for (const t of board.tickets) if (t.pr && !t.archived && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
+}, 60000).unref();
 
 // ---------------------------------------------------------------- artifacts
 
@@ -444,7 +530,7 @@ async function route(req, res) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(fs.readFileSync(UI_FILE));
   }
-  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, pid: process.pid, port: activePort, dataDir: DATA_DIR, project: board.project.name });
+  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, version: VERSION, pid: process.pid, port: activePort, dataDir: DATA_DIR, project: board.project.name });
   if (m === 'GET' && p === '/api/board') return send(res, 200, publicBoard());
   if (m === 'GET' && p === '/api/stream') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -485,6 +571,7 @@ async function route(req, res) {
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/log$/))) out = logTicket(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/artifacts$/))) out = addArtifact(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/escalate$/))) out = escalate(match[1], body);
+    else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/pr$/))) out = setPr(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/answer$/))) out = answer(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/agents\/([^/]+)$/))) out = setAgentState(match[1], body);
     else if (m === 'PATCH' && p === '/api/settings') out = patchSettings(body);
@@ -539,6 +626,7 @@ function listen(port, triesLeft) {
   server.listen(port, HOST, () => {
     if (!fs.existsSync(BOARD_FILE)) save();
     writeServerFile();
+    for (const t of board.tickets) if (t.pr && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
     console.log(`CTO Team board for "${board.project.name}" at http://${HOST}:${activePort}  (data: ${DATA_DIR})`);
   });
 }

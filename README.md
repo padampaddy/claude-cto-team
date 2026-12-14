@@ -11,13 +11,16 @@ You are the **CTO**. You add tickets to a live local kanban board, and an autono
 | **Senior Full-Stack Developer** | Sonnet | Test-first implementation on a ticket branch in an isolated git worktree. |
 | **QA Engineer** | Sonnet | Independent verification against acceptance criteria, with evidence, plus regression tests. |
 
-The PM decides everything it can, logs each decision with its rationale on the ticket, and escalates to you **only** what it shouldn't decide alone: irreversible or destructive changes, spending money, security or legal exposure, strategy changes, close one-way-door architecture calls, missing access, or a ticket that failed QA three times. You answer on the board with one click, or in chat.
+Every code ticket ends as a **pull request** on GitHub, tracked live on the board (state, checks, size, review). Merging stays your call.
+
+Low-level design is the team's job: the architect designs, the PM approves, and each decision is logged with its reason. You're asked to **review** only a design or PR that makes a **data change** (schema, migrations, access policies, backfills, production data) or a **significant change** (new service or vendor, public API or contract, auth, billing or tenancy, cross-module architecture, anything hard to reverse, or a very large change), with Approve / Request changes buttons. You're asked a **question** only about money, security or legal exposure, strategy, missing access, or a ticket stuck after three failed QA rounds.
 
 ## The board
 
 `http://127.0.0.1:4747`, updating live. Two views:
 
-**Overview** answers three questions at a glance:
+**Overview** answers four questions at a glance:
+- **What has shipped?** A pull requests section with each PR's state, checks, size and review, refreshed from GitHub every minute (needs the `gh` CLI signed in).
 - **What needs me?** The headline says it ("One decision needs you"), and the PM's questions sit at the top, each with context, options, the PM's recommendation and a note box. Pick an option and send.
 - **Where is each ticket?** Every ticket in progress shows a six-stage track (Queued, Plan, Design, Build, Test, Done): finished stages filled, skipped stages dashed, and the current stage filling with its progress. Next to it: who is on it right now, how long it has been in this stage, and the latest update in their words.
 - **Who is doing what?** A team panel with every member's live status and current ticket, and an activity feed of everything that happens, in plain sentences.
@@ -71,7 +74,7 @@ or just say *"start the CTO team"*. The PM starts the board, opens it, and repor
 | research | PM triage → researcher → PM synthesis |
 | chore | PM triage → developer → light QA |
 
-A ticket is **done** only when QA's report proves each acceptance criterion with evidence, the PM has read the diff, the project's own checks pass, and the deliverables are attached. Work stays committed on a `team/<id>-<slug>` branch; nothing is pushed, merged or deployed without your say-so.
+A ticket is **done** only when QA's report proves each acceptance criterion with evidence, the PM has read the diff, the project's own checks pass, and the deliverables are attached. The PM then pushes the `team/<id>-<slug>` branch and opens a pull request with what changed, why, how each criterion was verified, and any data changes. Nothing is merged or deployed without you.
 
 The team follows your repository's own rules: every agent reads `CLAUDE.md` / `AGENTS.md` and the module docs for what it touches, and the PM quotes the relevant rules in every brief.
 

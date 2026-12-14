@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, parseArgs, resolveDataDir,
+  ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, VERSION, parseArgs, resolveDataDir,
 } from './common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -38,7 +38,8 @@ Reading
 Writing
   create "<title>" [--desc ..] [--type feature|bug|research|chore] [--priority P0-P3]
                    [--parent T-1] [--ac "criterion 1|criterion 2"] [--assignee <role>]
-  update <id> [--title ..] [--desc ..] [--priority ..] [--type ..] [--ac ".."] [--branch ..]
+  update <id> [--summary ".."] [--title ..] [--desc ..] [--priority ..] [--type ..] [--ac ".."] [--branch ..]
+                   --summary is the one plain sentence the CTO reads first: where the ticket stands
   move <id> <${STATUS_IDS.filter((s) => s !== 'blocked').join('|')}> [--note ".."]
   assign <id> <role|none>
   log <id> "<message>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]
@@ -46,10 +47,13 @@ Writing
   artifact <id> <path-or-url> ["<label>"]
   agent <role> <working|idle|blocked> [--ticket <id>] [--activity ".."]
   escalate <id> "<question>" [--context ..] [--options "A|B|C"] [--recommend ".."]   (PM only)
-  answer <id> "<answer>"                    record a CTO answer given in chat (as cto)
+  review <id> "<what to review>" --reasons "Data change: ..|.." [--links "<path or url>|.."] [--context ..]
+                                           ask the CTO to approve a design or PR (PM only)
+  pr <id> <github-pr-url>                  attach the ticket's pull request; the board tracks its state and checks
+  answer <id> "<answer>" [--approve|--changes]   record a CTO answer given in chat (as cto)
   done <id> "<summary>"
   archive <id>
-  settings --wip N | --allow-pr true|false  (as cto, relayed by the PM)
+  settings --wip N | --open-prs true|false  (as cto, relayed by the PM)
 `;
 
 // ---------------------------------------------------------------- helpers
@@ -69,7 +73,8 @@ async function healthy(info) {
     const r = await fetch(`${info.url}/api/health`, { signal: AbortSignal.timeout(1500) });
     if (!r.ok) return false;
     const h = await r.json();
-    return path.resolve(h.dataDir) === path.resolve(DATA_DIR);
+    if (path.resolve(h.dataDir) !== path.resolve(DATA_DIR)) return false;
+    return h;
   } catch { return false; }
 }
 
@@ -121,7 +126,10 @@ function printEvents(events) {
     const where = e.ticket ? `${e.ticket} ` : '';
     switch (e.type) {
       case 'ticket.created': console.log(`  • NEW TICKET ${where}"${e.message}"`); break;
-      case 'escalation.answered': console.log(`  • ANSWER on ${where}— Q: ${one(e.question, 160)}\n      A: ${e.message}`); break;
+      case 'escalation.answered':
+        if (e.kind === 'review') console.log(`  • REVIEW ${e.decision === 'approved' ? 'APPROVED' : 'CHANGES REQUESTED'} on ${where}— ${one(e.question, 160)}\n      CTO: ${e.message}`);
+        else console.log(`  • ANSWER on ${where}— Q: ${one(e.question, 160)}\n      A: ${e.message}`);
+        break;
       case 'cto.comment': console.log(`  • CTO NOTE on ${where}— ${e.message}`); break;
       case 'settings.changed': console.log(`  • SETTINGS — ${e.message}`); break;
       default: console.log(`  • ${e.type} ${where}— ${e.message}`);
@@ -145,9 +153,15 @@ function addGitExclude(projectRoot) {
 
 async function start() {
   const info = readServerInfo();
-  if (await healthy(info)) {
+  const h = await healthy(info);
+  if (h && h.version === VERSION) {
     console.log(`Board already running: ${info.url}`);
     return;
+  }
+  if (h) {
+    console.log(`Upgrading the running board (v${h.version || '1.0'} → v${VERSION})…`);
+    await api('POST', '/api/shutdown', {});
+    await new Promise((r) => setTimeout(r, 600));
   }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   addGitExclude(path.dirname(DATA_DIR));
@@ -178,7 +192,7 @@ async function stop() {
 
 async function ls() {
   const b = await api('GET', '/api/board');
-  console.log(`${b.project.name} — ${readServerInfo()?.url}   (WIP limit ${b.settings.wipLimit}, PRs ${b.settings.allowPR ? 'allowed' : 'off'})`);
+  console.log(`${b.project.name} — ${readServerInfo()?.url}   (WIP limit ${b.settings.wipLimit}, pull requests ${b.settings.openPRs === false ? 'off' : 'on'})`);
   console.log('\nTeam:');
   for (const r of b.roster) {
     const a = b.agents[r.id];
@@ -203,11 +217,21 @@ async function show() {
   console.log(`${t.id}  ${t.title}`);
   console.log(`  ${colName(t.status)} · ${t.priority} · ${t.type} · ${roleName(t.assignee)} · ${t.progress}%${t.branch ? ` · branch ${t.branch}` : ''}${t.parent ? ` · parent ${t.parent}` : ''}${t.archived ? ' · archived' : ''}`);
   console.log(`  created by ${roleName(t.createdBy)} ${ago(t.createdAt)}, updated ${ago(t.updatedAt)}`);
+  if (t.summary) console.log(`\nWhere it stands: ${t.summary}`);
+  if (t.pr) {
+    const c = t.pr.checks;
+    console.log(`\nPull request #${t.pr.number} ${t.pr.state || ''}${t.pr.draft ? ' (draft)' : ''}: ${t.pr.url}`);
+    if (c) console.log(`  checks: ${c.passed} passed, ${c.failed} failed, ${c.pending} running${c.failing.length ? ` — failing: ${c.failing.join(', ')}` : ''}`);
+    if (t.pr.files !== undefined) console.log(`  ${t.pr.files} files, +${t.pr.additions} −${t.pr.deletions}${t.pr.review ? `, review: ${t.pr.review}` : ''}`);
+    if (t.pr.error) console.log(`  ${t.pr.error}`);
+  }
   if (t.description) console.log(`\nDescription:\n${t.description}`);
   if (t.acceptance.length) console.log(`\nAcceptance criteria:\n${t.acceptance.map((a, i) => `  ${i + 1}. ${a}`).join('\n')}`);
   if (t.escalation) {
     const e = t.escalation;
-    console.log(`\nCTO question (${e.answer ? 'answered' : e.withdrawn ? 'withdrawn' : 'OPEN'}): ${e.question}`);
+    console.log(`\n${e.kind === 'review' ? 'CTO review' : 'CTO question'} (${e.answer ? 'answered' : e.withdrawn ? 'withdrawn' : 'OPEN'}): ${e.question}`);
+    if (e.reasons?.length) console.log(`  why: ${e.reasons.join(' | ')}`);
+    if (e.links?.length) console.log(`  review: ${e.links.join(' | ')}`);
     if (e.options?.length) console.log(`  options: ${e.options.join(' | ')}`);
     if (e.recommendation) console.log(`  PM recommends: ${e.recommendation}`);
     if (e.answer) console.log(`  CTO answer: ${e.answer}`);
@@ -252,7 +276,7 @@ async function run() {
     case 'help': case '--help': case '-h': console.log(HELP); return;
     case 'start': return start();
     case 'stop': return stop();
-    case 'url': { const i = readServerInfo(); if (await healthy(i)) console.log(i.url); else die('Board is not running.'); return; }
+    case 'url': { const i = readServerInfo(); if (await healthy(i)) console.log(i.url); else die('Board is not running.'); return undefined; }
     case 'ls': case 'board': case 'list': return ls();
     case 'show': return show();
     case 'inbox': return inbox();
@@ -266,7 +290,7 @@ async function run() {
     }
     case 'update': {
       const body = { actor: ACTOR };
-      for (const [k, v] of [['title', 'title'], ['desc', 'description'], ['priority', 'priority'], ['type', 'type'], ['ac', 'acceptance'], ['branch', 'branch'], ['note', 'note']]) {
+      for (const [k, v] of [['summary', 'summary'], ['title', 'title'], ['desc', 'description'], ['priority', 'priority'], ['type', 'type'], ['ac', 'acceptance'], ['branch', 'branch'], ['note', 'note']]) {
         if (typeof opts[k] === 'string') body[v] = opts[k];
       }
       return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, body));
@@ -302,8 +326,22 @@ async function run() {
       console.log('Escalated. The CTO sees it on the board under "Needs your decision". Tell them in chat too, then keep other tickets moving.');
       return undefined;
     }
-    case 'answer':
-      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/answer`, { actor: 'cto', answer: need(pos[1], 'answer') }));
+    case 'review': {
+      const t = await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/escalate`, {
+        actor: ACTOR, kind: 'review', question: need(pos[1], 'what to review'), reasons: need(opts.reasons, '--reasons'), links: opts.links, context: opts.context,
+      });
+      print(t);
+      console.log('Review requested. The CTO approves or asks for changes on the board. Tell them in chat in two lines, then keep other tickets moving.');
+      return undefined;
+    }
+    case 'pr':
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/pr`, { actor: ACTOR, url: need(pos[1], 'pull request URL') }));
+    case 'answer': {
+      const decision = opts.approve ? 'approved' : opts.changes ? 'changes' : undefined;
+      const text = typeof pos[1] === 'string' ? pos[1] : '';
+      if (!decision && !text) die('Missing answer. See: node board.mjs help');
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/answer`, { actor: 'cto', answer: text, decision }));
+    }
     case 'done': {
       const id = need(pos[0], 'ticket id');
       await api('POST', `/api/tickets/${id}/log`, { actor: ACTOR, message: need(pos[1], 'summary'), kind: 'result', progress: 100 });
@@ -314,7 +352,7 @@ async function run() {
     case 'settings': {
       const body = { actor: ACTOR === 'pm' ? 'cto' : ACTOR };
       if (opts.wip !== undefined) body.wipLimit = opts.wip;
-      if (opts['allow-pr'] !== undefined) body.allowPR = opts['allow-pr'];
+      if (opts['open-prs'] !== undefined) body.openPRs = opts['open-prs'];
       const s = Object.keys(body).length > 1 ? await api('PATCH', '/api/settings', body) : (await api('GET', '/api/board')).settings;
       console.log(JSON.stringify(s));
       return undefined;

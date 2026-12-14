@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Bumped on any server change; `board.mjs start` restarts an older running server. */
+export const VERSION = '1.2.0';
+
 export const ROSTER = [
   { id: 'pm', name: 'Product Manager', model: 'Opus', initials: 'PM', color: '#a78bfa', agentType: null },
   { id: 'researcher', name: 'Market Researcher', model: 'Sonnet', initials: 'MR', color: '#38bdf8', agentType: 'cto-team-market-researcher' },
