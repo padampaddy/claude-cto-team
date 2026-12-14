@@ -1,0 +1,98 @@
+# CTO Team — an AI product-engineering team on a kanban board, for Claude Code
+
+You are the **CTO**. You add tickets to a live local kanban board, and an autonomous team takes them over:
+
+| Role | Model | What they do |
+|---|---|---|
+| **Product Manager** (the orchestrator) | Opus | Triage, scope, acceptance criteria, staffing, acceptance. The only one who talks to you. |
+| **Market Researcher** | Sonnet | Competitors, market sizing, user and demand evidence, pricing, build-vs-buy. Sourced. |
+| **Systems Architect** | Opus | Design docs and ADRs grounded in your codebase, failure modes, file-level test-first plans. |
+| **UI/UX Designer** | Sonnet | Flows, every screen state, real copy, WCAG 2.2 AA, self-contained HTML mockups. |
+| **Senior Full-Stack Developer** | Sonnet | Test-first implementation on a ticket branch in an isolated git worktree. |
+| **QA Engineer** | Sonnet | Independent verification against acceptance criteria, with evidence, plus regression tests. |
+
+The PM decides everything it can, logs each decision with its rationale on the ticket, and escalates to you **only** what it shouldn't decide alone: irreversible or destructive changes, spending money, security or legal exposure, strategy changes, close one-way-door architecture calls, missing access, or a ticket that failed QA three times. You answer on the board with one click, or in chat.
+
+## The board
+
+`http://127.0.0.1:4747`, live over server-sent events:
+
+- **Needs your decision**: the PM's open questions, each with context, options and a recommendation. Pick an option or write an answer.
+- **Team**: each agent's model, state (working / blocked / idle), the ticket it is on, and its latest activity.
+- **Kanban**: Backlog → Planning → Design → In Progress → QA → Needs CTO → Done. Each card shows the assignee, a progress bar and the latest update.
+- **Ticket drawer**: description, acceptance criteria, sub-tasks, deliverables (rendered research, designs, ADRs, QA reports and mockups), the full activity timeline, and a "Note to the PM" box to steer the work.
+- **Settings**: the WIP limit, and whether the PM may push branches and open pull requests (off by default).
+
+It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
+
+## Install
+
+Requires [Claude Code](https://claude.com/claude-code) and Node.js 18+.
+
+**Option A: as a plugin**
+
+```
+/plugin marketplace add padampaddy/claude-cto-team
+/plugin install cto-team@claude-cto-team
+```
+
+**Option B: copy into `~/.claude`** (the skill goes in `~/.claude/skills/cto-team`, the five agents in `~/.claude/agents/`)
+
+```bash
+git clone https://github.com/padampaddy/claude-cto-team && cd claude-cto-team
+./install.sh            # macOS / Linux / Git Bash
+# or, in PowerShell:
+.\install.ps1
+```
+
+Restart Claude Code (or start a new session) so it loads the skill and agents.
+
+## Use
+
+In any project, in a Claude Code session on **Opus** (the PM role is designed for it):
+
+```
+/cto-team
+```
+
+or just say *"start the CTO team"*. The PM starts the board, opens it, and reports what it sees. Then add tickets on the board (press **N**), or tell the PM in chat. The PM picks them up immediately: when it has nothing to do, it blocks on a long-poll that wakes it the moment you add a ticket, answer a question or leave a note.
+
+### What a ticket goes through
+
+| Type | Pipeline |
+|---|---|
+| feature | PM triage → researcher (if evidence matters) → architect ∥ designer → developer → QA → PM acceptance |
+| bug | PM triage → developer (failing test first) → QA → PM acceptance |
+| research | PM triage → researcher → PM synthesis |
+| chore | PM triage → developer → light QA |
+
+A ticket is **done** only when QA's report proves each acceptance criterion with evidence, the PM has read the diff, the project's own checks pass, and the deliverables are attached. Work stays committed on a `team/<id>-<slug>` branch; nothing is pushed, merged or deployed without your say-so.
+
+The team follows your repository's own rules: every agent reads `CLAUDE.md` / `AGENTS.md` and the module docs for what it touches, and the PM quotes the relevant rules in every brief.
+
+## The board CLI
+
+The PM and agents drive the board with `skills/cto-team/scripts/board.mjs`, which you can use too:
+
+```bash
+node board.mjs start | stop | url | ls | show T-3 | inbox | wait
+node board.mjs create "Add CSV export" --priority P1 --as cto
+node board.mjs help
+```
+
+## Layout
+
+```
+.claude-plugin/          plugin + marketplace manifests
+skills/cto-team/
+  SKILL.md               the Product Manager's playbook (orchestration, escalation bar, definition of done)
+  agents/                the five specialist agents (model, tools, standards, reporting protocol)
+  scripts/server.mjs     board server (HTTP + SSE + long-poll), zero dependencies
+  scripts/board.mjs      board CLI
+  ui/index.html          the board UI
+install.sh, install.ps1  copy the skill and agents into ~/.claude
+```
+
+## License
+
+MIT

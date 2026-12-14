@@ -1,0 +1,327 @@
+#!/usr/bin/env node
+// CTO Team board CLI: how the PM and every agent read and update the kanban board.
+// Zero dependencies (Node 18+). Run `node board.mjs help` for the command list.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, parseArgs, resolveDataDir,
+} from './common.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SERVER = path.join(HERE, 'server.mjs');
+const opts = parseArgs(process.argv.slice(2));
+const [cmd = 'help', ...pos] = opts._;
+const DATA_DIR = resolveDataDir(opts.data);
+const SERVER_FILE = path.join(DATA_DIR, 'server.json');
+const CURSOR_FILE = path.join(DATA_DIR, 'pm-cursor.json');
+const ACTOR = opts.as || process.env.CTO_TEAM_ROLE || 'pm';
+
+const HELP = `CTO Team board CLI
+
+Global flags: --data <dir>   board folder (default: nearest .cto-team, else <git root>/.cto-team)
+              --as <role>    who is acting: ${ACTORS.join(' | ')}  (default pm)
+
+Server
+  start [--port 4747] [--name "Project"]   start the board (detached) if not running; prints the URL
+  stop                                     stop the board server
+  url                                      print the board URL
+
+Reading
+  ls [--status <col>] [--all]              tickets by column, plus the team roster
+  show <id>                                one ticket in full (log, artifacts, escalation)
+  inbox                                    new CTO activity since you last looked (non-blocking)
+  wait [--timeout 1800]                    block until the CTO does something, then print it
+  settings                                 print board settings
+
+Writing
+  create "<title>" [--desc ..] [--type feature|bug|research|chore] [--priority P0-P3]
+                   [--parent T-1] [--ac "criterion 1|criterion 2"] [--assignee <role>]
+  update <id> [--title ..] [--desc ..] [--priority ..] [--type ..] [--ac ".."] [--branch ..]
+  move <id> <${STATUS_IDS.filter((s) => s !== 'blocked').join('|')}> [--note ".."]
+  assign <id> <role|none>
+  log <id> "<message>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]
+  progress <id> <N> ["<message>"]
+  artifact <id> <path-or-url> ["<label>"]
+  agent <role> <working|idle|blocked> [--ticket <id>] [--activity ".."]
+  escalate <id> "<question>" [--context ..] [--options "A|B|C"] [--recommend ".."]   (PM only)
+  answer <id> "<answer>"                    record a CTO answer given in chat (as cto)
+  done <id> "<summary>"
+  archive <id>
+  settings --wip N | --allow-pr true|false  (as cto, relayed by the PM)
+`;
+
+// ---------------------------------------------------------------- helpers
+
+function die(msg, code = 1) {
+  console.error(msg);
+  process.exit(code);
+}
+
+function readServerInfo() {
+  try { return JSON.parse(fs.readFileSync(SERVER_FILE, 'utf8')); } catch { return null; }
+}
+
+async function healthy(info) {
+  if (!info?.url) return false;
+  try {
+    const r = await fetch(`${info.url}/api/health`, { signal: AbortSignal.timeout(1500) });
+    if (!r.ok) return false;
+    const h = await r.json();
+    return path.resolve(h.dataDir) === path.resolve(DATA_DIR);
+  } catch { return false; }
+}
+
+async function api(method, p, body) {
+  const info = readServerInfo();
+  if (!info) die(`The board is not running for ${DATA_DIR}.\nStart it: node "${path.join(HERE, 'board.mjs')}" start`);
+  let res;
+  try {
+    res = await fetch(info.url + p, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    die(`Cannot reach the board at ${info.url} (${e.cause?.code || e.message}). Start it: node "${path.join(HERE, 'board.mjs')}" start`);
+  }
+  const txt = await res.text();
+  let data;
+  try { data = JSON.parse(txt); } catch { data = txt; }
+  if (!res.ok) die(`Board error ${res.status}: ${data?.error || txt}`);
+  return data;
+}
+
+const need = (v, what) => (v === undefined || v === true || v === '' ? die(`Missing ${what}. See: node board.mjs help`) : v);
+const roleName = (id) => (id === 'cto' ? 'CTO' : ROSTER.find((r) => r.id === id)?.name || id || '—');
+const colName = (id) => COLUMNS.find((c) => c.id === id)?.name || id;
+const ago = (iso) => {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return `${Math.round(s)}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+};
+const one = (s, n = 110) => {
+  const x = String(s || '').replace(/\s+/g, ' ').trim();
+  return x.length > n ? `${x.slice(0, n - 1)}…` : x;
+};
+
+function readCursor() {
+  try { return JSON.parse(fs.readFileSync(CURSOR_FILE, 'utf8')).seq || 0; } catch { return 0; }
+}
+function writeCursor(seq) {
+  fs.writeFileSync(CURSOR_FILE, JSON.stringify({ seq, at: new Date().toISOString() }));
+}
+
+function printEvents(events) {
+  console.log(`${events.length} new CTO event(s):`);
+  for (const e of events) {
+    const where = e.ticket ? `${e.ticket} ` : '';
+    switch (e.type) {
+      case 'ticket.created': console.log(`  • NEW TICKET ${where}"${e.message}"`); break;
+      case 'escalation.answered': console.log(`  • ANSWER on ${where}— Q: ${one(e.question, 160)}\n      A: ${e.message}`); break;
+      case 'cto.comment': console.log(`  • CTO NOTE on ${where}— ${e.message}`); break;
+      case 'settings.changed': console.log(`  • SETTINGS — ${e.message}`); break;
+      default: console.log(`  • ${e.type} ${where}— ${e.message}`);
+    }
+  }
+  console.log('Next: `show <id>` for detail, then act. Run `wait` again (in the background) when idle.');
+}
+
+function addGitExclude(projectRoot) {
+  const gitDir = path.join(projectRoot, '.git');
+  try {
+    if (!fs.statSync(gitDir).isDirectory()) return;
+    const ex = path.join(gitDir, 'info', 'exclude');
+    fs.mkdirSync(path.dirname(ex), { recursive: true });
+    const cur = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
+    if (!/^\/?\.cto-team\/?$/m.test(cur)) fs.appendFileSync(ex, `${cur && !cur.endsWith('\n') ? '\n' : ''}.cto-team/\n`);
+  } catch { /* not a git repo */ }
+}
+
+// ---------------------------------------------------------------- commands
+
+async function start() {
+  const info = readServerInfo();
+  if (await healthy(info)) {
+    console.log(`Board already running: ${info.url}`);
+    return;
+  }
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  addGitExclude(path.dirname(DATA_DIR));
+  try { fs.unlinkSync(SERVER_FILE); } catch { /* stale or absent */ }
+  const logFd = fs.openSync(path.join(DATA_DIR, 'server.log'), 'a');
+  const args = [SERVER, '--data', DATA_DIR, '--port', String(opts.port || 4747)];
+  if (typeof opts.name === 'string') args.push('--name', opts.name);
+  const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', logFd, logFd], windowsHide: true, cwd: path.dirname(DATA_DIR) });
+  child.unref();
+  const until = Date.now() + 10000;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 200));
+    const now = readServerInfo();
+    if (now && (await healthy(now))) {
+      console.log(`Board running: ${now.url}\nData: ${DATA_DIR}`);
+      return;
+    }
+  }
+  die(`Board did not start within 10s. See ${path.join(DATA_DIR, 'server.log')}`);
+}
+
+async function stop() {
+  const info = readServerInfo();
+  if (!(await healthy(info))) { console.log('Board is not running.'); return; }
+  await api('POST', '/api/shutdown', {});
+  console.log('Board stopped.');
+}
+
+async function ls() {
+  const b = await api('GET', '/api/board');
+  console.log(`${b.project.name} — ${readServerInfo()?.url}   (WIP limit ${b.settings.wipLimit}, PRs ${b.settings.allowPR ? 'allowed' : 'off'})`);
+  console.log('\nTeam:');
+  for (const r of b.roster) {
+    const a = b.agents[r.id];
+    console.log(`  ${r.name.padEnd(28)} ${r.model.padEnd(7)} ${a.state.padEnd(8)} ${a.ticket || ''} ${one(a.activity, 70)}`);
+  }
+  const cols = typeof opts.status === 'string' ? [opts.status] : STATUS_IDS;
+  for (const c of cols) {
+    let ts = b.tickets.filter((t) => t.status === c && (opts.all || !t.archived));
+    if (!ts.length) continue;
+    ts = ts.sort((x, y) => x.priority.localeCompare(y.priority) || Date.parse(y.updatedAt) - Date.parse(x.updatedAt));
+    if (c === 'done' && !opts.all) ts = ts.slice(0, 10);
+    console.log(`\n${colName(c)} (${ts.length})`);
+    for (const t of ts) {
+      const last = t.log[t.log.length - 1];
+      console.log(`  ${t.id.padEnd(6)} ${t.priority} ${t.type.padEnd(8)} ${one(t.title, 60).padEnd(60)} ${roleName(t.assignee).padEnd(16)} ${String(t.progress).padStart(3)}%  ${last ? ago(last.at) : ''}`);
+    }
+  }
+}
+
+async function show() {
+  const t = await api('GET', `/api/tickets/${need(pos[0], 'ticket id')}`);
+  console.log(`${t.id}  ${t.title}`);
+  console.log(`  ${colName(t.status)} · ${t.priority} · ${t.type} · ${roleName(t.assignee)} · ${t.progress}%${t.branch ? ` · branch ${t.branch}` : ''}${t.parent ? ` · parent ${t.parent}` : ''}${t.archived ? ' · archived' : ''}`);
+  console.log(`  created by ${roleName(t.createdBy)} ${ago(t.createdAt)}, updated ${ago(t.updatedAt)}`);
+  if (t.description) console.log(`\nDescription:\n${t.description}`);
+  if (t.acceptance.length) console.log(`\nAcceptance criteria:\n${t.acceptance.map((a, i) => `  ${i + 1}. ${a}`).join('\n')}`);
+  if (t.escalation) {
+    const e = t.escalation;
+    console.log(`\nCTO question (${e.answer ? 'answered' : e.withdrawn ? 'withdrawn' : 'OPEN'}): ${e.question}`);
+    if (e.options?.length) console.log(`  options: ${e.options.join(' | ')}`);
+    if (e.recommendation) console.log(`  PM recommends: ${e.recommendation}`);
+    if (e.answer) console.log(`  CTO answer: ${e.answer}`);
+  }
+  if (t.artifacts.length) console.log(`\nArtifacts:\n${t.artifacts.map((a) => `  - ${a.label}: ${a.path}`).join('\n')}`);
+  const n = Number(opts.n) || 20;
+  console.log(`\nActivity (last ${Math.min(n, t.log.length)} of ${t.log.length}):`);
+  for (const l of t.log.slice(-n)) console.log(`  ${ago(l.at).padEnd(8)} ${roleName(l.actor).padEnd(16)} [${l.kind}] ${l.message}`);
+  const kids = (await api('GET', '/api/board')).tickets.filter((x) => x.parent === t.id);
+  if (kids.length) console.log(`\nSub-tasks:\n${kids.map((k) => `  ${k.id} ${colName(k.status)} ${k.progress}% ${k.title}`).join('\n')}`);
+}
+
+async function inbox() {
+  const b = await api('GET', '/api/board');
+  const since = readCursor();
+  const evs = b.events.filter((e) => e.inbox && e.seq > since);
+  writeCursor(b.seq);
+  if (!evs.length) console.log('No new CTO activity.');
+  else printEvents(evs);
+}
+
+async function wait() {
+  const total = Math.max(5, Number(opts.timeout) || 1800) * 1000;
+  const deadline = Date.now() + total;
+  while (Date.now() < deadline) {
+    const chunk = Math.max(1, Math.min(240, Math.ceil((deadline - Date.now()) / 1000)));
+    const r = await api('GET', `/api/wait?since=${readCursor()}&timeout=${chunk}`);
+    if (r.events.length) {
+      writeCursor(r.seq);
+      printEvents(r.events);
+      return;
+    }
+  }
+  console.log(`TIMEOUT: no CTO activity in ${Math.round(total / 1000)}s. Check \`ls\` for stalled work, then wait again.`);
+}
+
+const print = (t) => console.log(`${t.id} · ${colName(t.status)} · ${roleName(t.assignee)} · ${t.progress}% · ${t.title}`);
+
+async function run() {
+  if (ACTOR && !ACTORS.includes(ACTOR)) die(`--as must be one of ${ACTORS.join(', ')}`);
+  switch (cmd) {
+    case 'help': case '--help': case '-h': console.log(HELP); return;
+    case 'start': return start();
+    case 'stop': return stop();
+    case 'url': { const i = readServerInfo(); if (await healthy(i)) console.log(i.url); else die('Board is not running.'); return; }
+    case 'ls': case 'board': case 'list': return ls();
+    case 'show': return show();
+    case 'inbox': return inbox();
+    case 'wait': return wait();
+    case 'create': {
+      const t = await api('POST', '/api/tickets', {
+        actor: ACTOR, title: need(pos[0], 'title'), description: opts.desc, type: opts.type, priority: opts.priority,
+        parent: opts.parent, acceptance: opts.ac, assignee: opts.assignee, status: opts.status,
+      });
+      return print(t);
+    }
+    case 'update': {
+      const body = { actor: ACTOR };
+      for (const [k, v] of [['title', 'title'], ['desc', 'description'], ['priority', 'priority'], ['type', 'type'], ['ac', 'acceptance'], ['branch', 'branch'], ['note', 'note']]) {
+        if (typeof opts[k] === 'string') body[v] = opts[k];
+      }
+      return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, body));
+    }
+    case 'move':
+      return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, { actor: ACTOR, status: need(pos[1], 'column'), note: opts.note }));
+    case 'assign': {
+      const role = need(pos[1], 'role');
+      if (role !== 'none' && !ROLE_IDS.includes(role)) die(`role must be one of ${ROLE_IDS.join(', ')} or none`);
+      return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, { actor: ACTOR, assignee: role === 'none' ? null : role }));
+    }
+    case 'log':
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/log`, {
+        actor: ACTOR, message: need(pos[1], 'message'), progress: opts.progress, kind: opts.kind,
+      }));
+    case 'progress':
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/log`, {
+        actor: ACTOR, progress: need(pos[1], 'percent'), message: pos[2] || `Progress ${pos[1]}%`, kind: 'progress',
+      }));
+    case 'artifact':
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/artifacts`, { actor: ACTOR, path: need(pos[1], 'path'), label: pos[2] }));
+    case 'agent': {
+      const role = need(pos[0], 'role');
+      const a = await api('POST', `/api/agents/${role}`, { state: need(pos[1], 'state'), ticket: opts.ticket, activity: opts.activity });
+      console.log(`${roleName(role)}: ${a.state}${a.ticket ? ` on ${a.ticket}` : ''}${a.activity ? ` — ${a.activity}` : ''}`);
+      return undefined;
+    }
+    case 'escalate': {
+      const t = await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/escalate`, {
+        actor: ACTOR, question: need(pos[1], 'question'), context: opts.context, options: opts.options, recommendation: opts.recommend,
+      });
+      print(t);
+      console.log('Escalated. The CTO sees it on the board under "Needs your decision". Tell them in chat too, then keep other tickets moving.');
+      return undefined;
+    }
+    case 'answer':
+      return print(await api('POST', `/api/tickets/${need(pos[0], 'ticket id')}/answer`, { actor: 'cto', answer: need(pos[1], 'answer') }));
+    case 'done': {
+      const id = need(pos[0], 'ticket id');
+      await api('POST', `/api/tickets/${id}/log`, { actor: ACTOR, message: need(pos[1], 'summary'), kind: 'result', progress: 100 });
+      return print(await api('PATCH', `/api/tickets/${id}`, { actor: ACTOR, status: 'done' }));
+    }
+    case 'archive':
+      return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, { actor: ACTOR, archived: true }));
+    case 'settings': {
+      const body = { actor: ACTOR === 'pm' ? 'cto' : ACTOR };
+      if (opts.wip !== undefined) body.wipLimit = opts.wip;
+      if (opts['allow-pr'] !== undefined) body.allowPR = opts['allow-pr'];
+      const s = Object.keys(body).length > 1 ? await api('PATCH', '/api/settings', body) : (await api('GET', '/api/board')).settings;
+      console.log(JSON.stringify(s));
+      return undefined;
+    }
+    default: die(`Unknown command "${cmd}".\n\n${HELP}`);
+  }
+  return undefined;
+}
+
+run().catch((e) => die(e.stack || e.message));

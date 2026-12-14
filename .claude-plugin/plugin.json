@@ -1,0 +1,25 @@
+{
+  "name": "cto-team",
+  "version": "1.0.0",
+  "description": "An autonomous AI product-engineering team (PM, Market Researcher, Systems Architect, UI/UX Designer, Full-Stack Developer, QA) that works tickets from a live local kanban board, escalating only major decisions to you, the CTO.",
+  "author": {
+    "name": "padampaddy"
+  },
+  "homepage": "https://github.com/padampaddy/claude-cto-team",
+  "repository": "https://github.com/padampaddy/claude-cto-team",
+  "license": "MIT",
+  "keywords": [
+    "kanban",
+    "multi-agent",
+    "product-manager",
+    "orchestration",
+    "subagents"
+  ],
+  "agents": [
+    "./skills/cto-team/agents/cto-team-fullstack-developer.md",
+    "./skills/cto-team/agents/cto-team-market-researcher.md",
+    "./skills/cto-team/agents/cto-team-qa-engineer.md",
+    "./skills/cto-team/agents/cto-team-systems-architect.md",
+    "./skills/cto-team/agents/cto-team-ux-designer.md"
+  ]
+}

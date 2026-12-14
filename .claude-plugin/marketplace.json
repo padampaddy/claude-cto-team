@@ -1,0 +1,14 @@
+{
+  "name": "claude-cto-team",
+  "description": "CTO Team: an autonomous AI product-engineering team driven from a local kanban board.",
+  "owner": {
+    "name": "padampaddy"
+  },
+  "plugins": [
+    {
+      "name": "cto-team",
+      "source": "./",
+      "description": "An autonomous AI product-engineering team that works tickets from a live local kanban board."
+    }
+  ]
+}

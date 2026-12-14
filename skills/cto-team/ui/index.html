@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTO Team board</title>
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #12151d; --panel2: #181c27; --panel3: #1f2432; --border: #252b3b;
+    --text: #e7e9f0; --muted: #8b92a6; --faint: #5d6478; --accent: #7c8cff; --amber: #f5b544;
+    --red: #ef4444; --orange: #f97316; --blue: #60a5fa; --green: #34d399; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #7c8cff, #a78bfa 60%, #f472b6); display: grid; place-items: center; font-size: 12px; color: #0b0d12; font-weight: 800; }
+  .project { color: var(--muted); font-weight: 500; }
+  .stats { display: flex; gap: 8px; margin-left: 8px; flex-wrap: wrap; }
+  .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+  .stat b { color: var(--text); font-weight: 600; }
+  .stat.alert { border-color: #6b4f16; background: #2a200b; color: var(--amber); }
+  .stat.alert b { color: var(--amber); }
+  .spacer { flex: 1; }
+  .live { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .live.on .dot { background: var(--green); box-shadow: 0 0 0 3px #34d39922; }
+  .btn { background: var(--panel3); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
+  .btn:hover { border-color: #3a4258; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b0d12; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.small { padding: 3px 9px; font-size: 12px; }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  main { flex: 1; overflow: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+
+  /* CTO inbox */
+  .inbox { display: grid; gap: 10px; }
+  .esc { border: 1px solid #6b4f16; background: linear-gradient(180deg, #221a0b, #17140d); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px; }
+  .esc-head { display: flex; gap: 10px; align-items: center; }
+  .esc-q { font-size: 15px; font-weight: 600; }
+  .esc-ctx { color: #d6cdb8; white-space: pre-wrap; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt { background: #2c2311; border: 1px solid #5d4718; border-radius: 8px; padding: 6px 12px; color: #f7e3b5; text-align: left; }
+  .opt:hover { border-color: var(--amber); }
+  .opt .rec { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--amber); margin-left: 6px; }
+  .row { display: flex; gap: 8px; align-items: flex-start; }
+  textarea, input[type=text], select { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; outline: none; }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 38px; width: 100%; }
+
+  /* team */
+  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .agent { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: grid; gap: 6px; position: relative; overflow: hidden; }
+  .agent.working { border-color: #2e3a5e; }
+  .agent.working::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--c), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: sweep 1.8s linear infinite; }
+  .agent.blocked { border-color: #6b4f16; }
+  @keyframes sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+  .agent-top { display: flex; gap: 10px; align-items: center; }
+  .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0b0d12; flex: none; }
+  .av.sm { width: 20px; height: 20px; font-size: 8.5px; }
+  .agent-name { font-weight: 600; line-height: 1.2; }
+  .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.opus { color: #c4b5fd; border-color: #4c3d80; }
+  .pill.sonnet { color: #7dd3fc; border-color: #1f4a66; }
+  .state { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .state .dot { width: 7px; height: 7px; }
+  .state.working .dot { background: var(--green); animation: pulse 1.4s ease-in-out infinite; }
+  .state.blocked .dot { background: var(--amber); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .activity { color: #c8ccd8; font-size: 12px; min-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tlink { color: var(--accent); cursor: pointer; font-weight: 600; }
+
+  /* board */
+  .board { display: grid; grid-template-columns: repeat(7, minmax(220px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
+  .col { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 140px; max-height: calc(100vh - 150px); }
+  .col.needs { border-color: #4a3812; }
+  .col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .col-head .name { font-weight: 600; }
+  .col-head .count { margin-left: auto; background: var(--panel3); border-radius: 999px; padding: 0 8px; color: var(--muted); font-size: 12px; }
+  .cards { padding: 8px; display: grid; gap: 8px; overflow-y: auto; }
+  .empty { color: var(--faint); text-align: center; padding: 18px 6px; font-size: 12px; }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: grid; gap: 7px; cursor: pointer; transition: border-color .12s, transform .12s; }
+  .card:hover { border-color: #3a4462; transform: translateY(-1px); }
+  .card.sel { border-color: var(--accent); }
+  .card.esc-card { border-color: #6b4f16; }
+  .card-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+  .id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
+  .prio { font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; }
+  .P0 { background: #3b1111; color: #fca5a5; } .P1 { background: #3a1d0b; color: #fdba74; } .P2 { background: #0f2540; color: #93c5fd; } .P3 { background: #1f2432; color: #9aa3b8; }
+  .type { margin-left: auto; text-transform: capitalize; }
+  .card-title { font-weight: 600; line-height: 1.3; }
+  .card-who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .bar { height: 4px; background: var(--panel3); border-radius: 4px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 4px; transition: width .4s; }
+  .card-last { font-size: 11.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .badge-esc { font-size: 10.5px; color: var(--amber); font-weight: 600; }
+
+  /* drawer */
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); background: var(--panel); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .2s ease; z-index: 20; display: flex; flex-direction: column; box-shadow: -20px 0 40px #0008; }
+  .drawer.open { transform: none; }
+  .d-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+  .d-title { font-size: 17px; font-weight: 700; line-height: 1.3; }
+  .d-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12px; }
+  .d-body { overflow-y: auto; overflow-x: hidden; padding: 14px 18px 30px; display: grid; gap: 18px; align-content: start; }
+  .section h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 0 0 8px; }
+  .md { color: #d3d7e2; overflow-wrap: anywhere; }
+  .md p { margin: 0 0 8px; } .md h1, .md h2, .md h3, .md h4 { color: var(--text); margin: 12px 0 6px; text-transform: none; letter-spacing: 0; font-size: 14px; }
+  .md h1 { font-size: 17px; } .md h2 { font-size: 15px; }
+  .md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
+  .md code { background: var(--panel3); border-radius: 4px; padding: 1px 4px; font-size: 12px; }
+  .md pre { background: #0a0c11; border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow-x: auto; }
+  .md pre code { background: none; padding: 0; }
+  .md blockquote { border-left: 3px solid var(--border); margin: 0 0 8px; padding-left: 10px; color: var(--muted); }
+  .md table { border-collapse: collapse; margin-bottom: 8px; } .md td, .md th { border: 1px solid var(--border); padding: 4px 8px; }
+  .ac { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .ac li { display: flex; gap: 8px; } .ac li::before { content: "◻"; color: var(--faint); }
+  .arts { display: grid; gap: 6px; }
+  .art { display: flex; gap: 8px; align-items: center; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  .art:hover { border-color: #3a4462; }
+  .art { min-width: 0; }
+  .art .path { margin-left: auto; color: var(--faint); font-size: 11px; max-width: 55%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+  .timeline { display: grid; gap: 10px; }
+  .ev { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
+  .ev-head { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: var(--muted); }
+  .ev-head b { color: var(--text); font-weight: 600; }
+  .kind { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; padding: 0 5px; border-radius: 4px; background: var(--panel3); color: var(--muted); }
+  .kind.decision { background: #1d1640; color: #c4b5fd; } .kind.escalation, .kind.answer { background: #2a200b; color: var(--amber); }
+  .kind.result { background: #0d2a20; color: var(--green); } .kind.blocker { background: #3b1111; color: #fca5a5; }
+  .ev-msg { white-space: pre-wrap; color: #d3d7e2; overflow-wrap: anywhere; }
+  .esc-box { border: 1px solid #6b4f16; background: #1c160b; border-radius: 9px; padding: 12px; display: grid; gap: 8px; }
+  .esc-box.closed { border-color: var(--border); background: var(--panel2); }
+
+  /* modals */
+  .scrim { position: fixed; inset: 0; background: #0009; z-index: 30; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .scrim.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: min(620px, 100%); max-height: 90vh; display: flex; flex-direction: column; }
+  .modal.wide { width: min(980px, 100%); }
+  .m-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .m-body { padding: 16px 18px; overflow-y: auto; display: grid; gap: 12px; }
+  .m-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  label.f { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .x { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 18px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #3b1111; border: 1px solid #7f1d1d; color: #fecaca; padding: 8px 14px; border-radius: 8px; z-index: 50; display: none; }
+  .toast.ok { background: #0d2a20; border-color: #14532d; color: #bbf7d0; }
+  .kbd { font-family: ui-monospace, monospace; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; color: var(--faint); }
+  iframe.viewer { width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  img.viewer { max-width: 100%; border-radius: 8px; }
+  @media (max-width: 900px) { .board { grid-template-columns: repeat(7, 250px); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">CT</div>CTO Team <span class="project" id="project"></span></div>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <div class="live" id="live"><span class="dot"></span><span id="live-text">connecting…</span></div>
+  <button class="btn ghost" id="btn-settings" title="Board settings">⚙ Settings</button>
+  <button class="btn primary" id="btn-new">+ New ticket <span class="kbd" style="color:#0b0d12aa;border-color:#0b0d1244">N</span></button>
+</header>
+
+<main>
+  <section id="inbox-wrap" hidden>
+    <h2>⚑ Needs your decision</h2>
+    <div class="inbox" id="inbox"></div>
+  </section>
+  <section>
+    <h2>Team</h2>
+    <div class="team" id="team"></div>
+  </section>
+  <section>
+    <h2>Board</h2>
+    <div class="board" id="board"></div>
+  </section>
+</main>
+
+<aside class="drawer" id="drawer"></aside>
+
+<div class="scrim" id="new-scrim">
+  <div class="modal">
+    <div class="m-head">New ticket <button class="x" data-close="new-scrim">×</button></div>
+    <div class="m-body">
+      <label class="f">Title<input type="text" id="n-title" placeholder="What should the team do?" maxlength="200"></label>
+      <label class="f">Description<textarea id="n-desc" rows="7" placeholder="Context, the problem, constraints, links. The PM turns this into scope and acceptance criteria."></textarea></label>
+      <div class="grid2">
+        <label class="f">Type<select id="n-type"><option value="feature">Feature</option><option value="bug">Bug</option><option value="research">Research</option><option value="chore">Chore</option></select></label>
+        <label class="f">Priority<select id="n-prio"><option value="P0">P0 — drop everything</option><option value="P1">P1 — next up</option><option value="P2" selected>P2 — normal</option><option value="P3">P3 — when free</option></select></label>
+      </div>
+      <label class="f">Acceptance criteria (optional, one per line)<textarea id="n-ac" rows="3" placeholder="Leave empty and the PM will write them."></textarea></label>
+    </div>
+    <div class="m-foot"><button class="btn" data-close="new-scrim">Cancel</button><button class="btn primary" id="n-create">Create ticket <span class="kbd" style="color:#0b0d12aa;border-color:#0b0d1244">Ctrl ↵</span></button></div>
+  </div>
+</div>
+
+<div class="scrim" id="settings-scrim">
+  <div class="modal">
+    <div class="m-head">Board settings <button class="x" data-close="settings-scrim">×</button></div>
+    <div class="m-body">
+      <label class="f">Tickets the team works on at once (WIP limit)<input type="text" id="s-wip" inputmode="numeric"></label>
+      <label class="f" style="grid-template-columns:auto 1fr;align-items:center;gap:10px;color:var(--text)"><input type="checkbox" id="s-pr"> Let the PM push ticket branches and open pull requests (off: work stays on local branches)</label>
+      <div class="muted">The team never merges, deploys or force-pushes without asking you.</div>
+    </div>
+    <div class="m-foot"><button class="btn" data-close="settings-scrim">Cancel</button><button class="btn primary" id="s-save">Save</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="viewer-scrim">
+  <div class="modal wide">
+    <div class="m-head"><span id="v-title"></span> <a id="v-open" target="_blank" rel="noopener" style="font-weight:400;font-size:12px">open raw ↗</a><button class="x" data-close="viewer-scrim">×</button></div>
+    <div class="m-body" id="v-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+let B = null;
+let openId = null;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function ago(iso) {
+  if (!iso) return '';
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 45) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+const role = (id) => (id === 'cto' ? { id: 'cto', name: 'You (CTO)', initials: 'CTO', color: '#e7e9f0', model: '' } : B.roster.find((r) => r.id === id) || { id, name: id || 'Unassigned', initials: '—', color: '#3a4258' });
+const avatar = (id, cls = '') => { const r = role(id); return `<span class="av ${cls}" style="background:${r.color}" title="${esc(r.name)}">${esc(r.initials)}</span>`; };
+const colName = (id) => B.columns.find((c) => c.id === id)?.name || id;
+const openEsc = (t) => t.escalation && !t.escalation.answer && !t.escalation.withdrawn && t.status === 'blocked';
+
+// --- tiny, escaped markdown renderer (headings, lists, code, quotes, tables, links)
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\b(T-\d+)\b/g, '<span class="tlink" data-open="$1">$1</span>');
+}
+function md(src) {
+  const lines = String(src || '').replace(/\r/g, '').split('\n');
+  let html = '', i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^```/.test(l)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; html += `<pre><code>${esc(buf.join('\n'))}</code></pre>`; continue;
+    }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; i++; continue; }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+      const ordered = /^\s*\d/.test(l); const items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
+      html += `<${ordered ? 'ol' : 'ul'}>${items.map((x) => `<li>${inline(x.replace(/^\[( |x)\]\s*/i, (_, c) => (c.trim() ? '☑ ' : '☐ ')))}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>`;
+      continue;
+    }
+    if (/^>\s?/.test(l)) { const buf = []; while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, '')); html += `<blockquote>${inline(buf.join(' '))}</blockquote>`; continue; }
+    if (/^\|.*\|\s*$/.test(l)) {
+      const rows = []; while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+      const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const body = rows.filter((r) => !/^\|[\s:|-]+\|\s*$/.test(r));
+      html += `<table>${body.map((r, k) => `<tr>${cells(r).map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('')}</table>`;
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const buf = []; while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|>|\s*([-*+]|\d+[.)])\s|\|)/.test(lines[i])) buf.push(lines[i++]);
+    if (!buf.length) { buf.push(lines[i++]); }
+    html += `<p>${inline(buf.join('\n')).replace(/\n/g, '<br>')}</p>`;
+  }
+  return html;
+}
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { toast(data.error || `Request failed (${res.status})`); throw new Error(data.error); }
+  return data;
+}
+let toastTimer;
+function toast(msg, ok = false) {
+  const t = $('#toast'); t.textContent = msg; t.className = `toast${ok ? ' ok' : ''}`; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = 'none'), 3200);
+}
+
+// --- render, preserving whatever the CTO is typing
+function render() {
+  if (!B) return;
+  const kept = {}; const active = document.activeElement;
+  $$('[data-keep]').forEach((el) => (kept[el.dataset.keep] = { v: el.value, f: el === active, s: el.selectionStart, e: el.selectionEnd }));
+  const scrolls = $$('.cards, .d-body').map((el) => el.scrollTop);
+  renderHeader(); renderInbox(); renderTeam(); renderBoard(); renderDrawer();
+  $$('.cards, .d-body').forEach((el, i) => { if (scrolls[i]) el.scrollTop = scrolls[i]; });
+  $$('[data-keep]').forEach((el) => {
+    const k = kept[el.dataset.keep]; if (!k) return;
+    el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.e); } catch {} }
+  });
+}
+
+function renderHeader() {
+  $('#project').textContent = `· ${B.project.name}`;
+  const live = B.tickets.filter((t) => !t.archived);
+  const needs = live.filter(openEsc).length;
+  const inflight = live.filter((t) => ['planning', 'design', 'in_progress', 'qa'].includes(t.status)).length;
+  const working = Object.values(B.agents).filter((a) => a.state === 'working').length;
+  $('#stats').innerHTML = [
+    needs ? `<span class="stat alert">⚑ <b>${needs}</b> need you</span>` : '',
+    `<span class="stat"><b>${live.filter((t) => t.status === 'backlog').length}</b> backlog</span>`,
+    `<span class="stat"><b>${inflight}</b> in flight</span>`,
+    `<span class="stat"><b>${working}</b>/${B.roster.length} working</span>`,
+    `<span class="stat"><b>${live.filter((t) => t.status === 'done').length}</b> done</span>`,
+  ].join('');
+  document.title = `${needs ? `(${needs}) ` : ''}CTO Team · ${B.project.name}`;
+}
+
+function renderInbox() {
+  const items = B.tickets.filter((t) => !t.archived && openEsc(t)).sort((a, b) => a.escalation.askedAt.localeCompare(b.escalation.askedAt));
+  $('#inbox-wrap').hidden = !items.length;
+  $('#inbox').innerHTML = items.map((t) => escBlock(t, 'esc')).join('');
+}
+
+function escBlock(t, cls) {
+  const e = t.escalation;
+  const rec = (e.recommendation || '').trim().toLowerCase();
+  return `<div class="${cls}">
+    <div class="esc-head">${avatar('pm', 'sm')}<span class="muted">Product Manager asks about</span><span class="tlink" data-open="${t.id}">${t.id}</span><span class="muted">${esc(t.title)}</span><span class="spacer"></span><span class="faint">${ago(e.askedAt)}</span></div>
+    <div class="esc-q">${esc(e.question)}</div>
+    ${e.context ? `<div class="esc-ctx md">${md(e.context)}</div>` : ''}
+    ${e.options?.length ? `<div class="opts">${e.options.map((o) => `<button class="opt" data-answer="${t.id}" data-value="${esc(o)}">${esc(o)}${rec && (o.toLowerCase() === rec || rec.startsWith(o.toLowerCase())) ? '<span class="rec">PM recommends</span>' : ''}</button>`).join('')}</div>` : ''}
+    ${e.recommendation ? `<div class="muted">PM recommends: <span style="color:#f7e3b5">${esc(e.recommendation)}</span></div>` : ''}
+    <div class="row"><textarea data-keep="ans-${cls}-${t.id}" placeholder="Answer in your own words (optional if you pick an option)…" rows="2"></textarea><button class="btn primary" data-answer-text="${t.id}" data-src="ans-${cls}-${t.id}">Send</button></div>
+  </div>`;
+}
+
+function renderTeam() {
+  $('#team').innerHTML = B.roster.map((r) => {
+    const a = B.agents[r.id] || { state: 'idle' };
+    const t = a.ticket && B.tickets.find((x) => x.id === a.ticket);
+    return `<div class="agent ${a.state}" style="--c:${r.color}">
+      <div class="agent-top">${avatar(r.id)}<div><div class="agent-name">${esc(r.name)}</div><span class="pill ${r.model.toLowerCase()}">${esc(r.model)}</span></div></div>
+      <div class="state ${a.state}"><span class="dot"></span>${a.state === 'working' ? 'Working' : a.state === 'blocked' ? 'Blocked' : 'Idle'}${t ? ` on <span class="tlink" data-open="${t.id}">${t.id}</span>` : ''}<span class="spacer"></span><span class="faint">${a.state !== 'idle' ? ago(a.updatedAt) : ''}</span></div>
+      <div class="activity">${a.state !== 'idle' ? esc(a.activity || (t ? t.title : '')) : '<span class="faint">Available</span>'}</div>
+    </div>`;
+  }).join('');
+}
+
+const prioRank = { P0: 0, P1: 1, P2: 2, P3: 3 };
+function renderBoard() {
+  $('#board').innerHTML = B.columns.map((c) => {
+    let ts = B.tickets.filter((t) => t.status === c.id && !t.archived);
+    ts.sort((a, b) => (c.id === 'done' ? 0 : prioRank[a.priority] - prioRank[b.priority]) || b.updatedAt.localeCompare(a.updatedAt));
+    const total = ts.length;
+    if (c.id === 'done') ts = ts.slice(0, 25);
+    return `<div class="col ${c.id === 'blocked' && total ? 'needs' : ''}">
+      <div class="col-head" title="${esc(c.hint)}"><span class="name">${esc(c.name)}</span><span class="count">${total}</span></div>
+      <div class="cards">${ts.length ? ts.map(card).join('') : `<div class="empty">${esc(c.hint)}</div>`}</div>
+    </div>`;
+  }).join('');
+}
+
+function card(t) {
+  const r = role(t.assignee);
+  const last = [...t.log].reverse().find((l) => l.kind !== 'update') || t.log[t.log.length - 1];
+  const kids = B.tickets.filter((x) => x.parent === t.id && !x.archived);
+  return `<div class="card ${openId === t.id ? 'sel' : ''} ${openEsc(t) ? 'esc-card' : ''}" data-open="${t.id}">
+    <div class="card-top"><span class="id">${t.id}</span><span class="prio ${t.priority}">${t.priority}</span>${t.parent ? `<span class="faint">↳ ${t.parent}</span>` : ''}<span class="type">${esc(t.type)}</span></div>
+    <div class="card-title">${esc(t.title)}</div>
+    ${openEsc(t) ? '<div class="badge-esc">⚑ Waiting for your answer</div>' : ''}
+    <div class="card-who">${t.assignee ? avatar(t.assignee, 'sm') + esc(r.name) : '<span class="faint">Unassigned</span>'}${kids.length ? `<span class="spacer"></span><span class="faint">${kids.filter((k) => k.status === 'done').length}/${kids.length} sub-tasks</span>` : ''}</div>
+    ${t.progress > 0 && t.status !== 'done' ? `<div class="bar"><i style="width:${t.progress}%;background:${r.color}"></i></div>` : ''}
+    ${last ? `<div class="card-last"><span class="faint">${ago(last.at)} · ${esc(role(last.actor).name.split(' ')[0])}:</span> ${esc(last.message)}</div>` : ''}
+  </div>`;
+}
+
+function renderDrawer() {
+  const d = $('#drawer');
+  const t = openId && B.tickets.find((x) => x.id === openId);
+  if (!t) { d.classList.remove('open'); return; }
+  d.classList.add('open');
+  const r = role(t.assignee);
+  const kids = B.tickets.filter((x) => x.parent === t.id);
+  const e = t.escalation;
+  d.innerHTML = `
+    <div class="d-head">
+      <div class="row" style="align-items:center"><span class="id">${t.id}</span><span class="prio ${t.priority}">${t.priority}</span><span class="pill">${esc(t.type)}</span><span class="pill">${esc(colName(t.status))}</span><span class="spacer" style="flex:1"></span><button class="x" id="d-close" title="Close (Esc)">×</button></div>
+      <div class="d-title">${esc(t.title)}</div>
+      <div class="d-meta">${t.assignee ? avatar(t.assignee, 'sm') + `<span>${esc(r.name)}</span>` : '<span>Unassigned</span>'}
+        <span>· ${t.progress}%</span>${t.branch ? `<span>· branch <code>${esc(t.branch)}</code></span>` : ''}${t.parent ? `<span>· parent <span class="tlink" data-open="${t.parent}">${t.parent}</span></span>` : ''}
+        <span>· created by ${esc(role(t.createdBy).name)} ${ago(t.createdAt)}</span></div>
+      ${t.progress > 0 ? `<div class="bar"><i style="width:${t.progress}%;background:${r.color}"></i></div>` : ''}
+      <div class="row" style="align-items:center;flex-wrap:wrap">
+        <label class="muted">Priority <select id="d-prio">${['P0', 'P1', 'P2', 'P3'].map((p) => `<option ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+        ${t.status === 'done' ? '<button class="btn small" id="d-reopen">Reopen</button>' : ''}
+        ${t.status !== 'backlog' && t.status !== 'done' ? '<button class="btn small" id="d-backlog" title="Ask the PM to stop and park this">Park in backlog</button>' : ''}
+        <button class="btn small ghost" id="d-archive">${t.archived ? 'Unarchive' : 'Archive'}</button>
+      </div>
+    </div>
+    <div class="d-body">
+      ${e ? (openEsc(t) ? escBlock(t, 'esc-box') : `<div class="esc-box closed"><div class="muted">Question to CTO · ${e.answer ? `answered ${ago(e.answeredAt)}` : 'withdrawn'}</div><div><b>${esc(e.question)}</b></div>${e.answer ? `<div>${avatar('cto', 'sm')} ${esc(e.answer)}</div>` : ''}</div>`) : ''}
+      <div class="section"><h3>Description</h3><div class="md">${t.description ? md(t.description) : '<span class="faint">No description.</span>'}</div></div>
+      ${t.acceptance.length ? `<div class="section"><h3>Acceptance criteria</h3><ul class="ac">${t.acceptance.map((a) => `<li><span>${inline(a)}</span></li>`).join('')}</ul></div>` : ''}
+      ${kids.length ? `<div class="section"><h3>Sub-tasks</h3><div class="arts">${kids.map((k) => `<div class="art" data-open="${k.id}"><span class="id">${k.id}</span>${esc(k.title)}<span class="path" style="direction:ltr">${esc(colName(k.status))} · ${k.progress}%</span></div>`).join('')}</div></div>` : ''}
+      ${t.artifacts.length ? `<div class="section"><h3>Deliverables</h3><div class="arts">${t.artifacts.map((a, i) => `<div class="art" data-art="${t.id}:${i}">📄 <span>${esc(a.label)}</span><span class="faint">${esc(role(a.by).name.split(' ')[0])}</span><span class="path" title="${esc(a.path)}">${esc(a.path)}</span></div>`).join('')}</div></div>` : ''}
+      <div class="section"><h3>Note to the PM</h3>
+        <div class="row"><textarea data-keep="note-${t.id}" rows="2" placeholder="Steer the work — the PM picks this up on its next check-in."></textarea><button class="btn primary" id="d-note">Send</button></div></div>
+      <div class="section"><h3>Activity</h3><div class="timeline">${[...t.log].reverse().map((l) => `
+        <div class="ev">${avatar(l.actor, 'sm')}<div><div class="ev-head"><b>${esc(role(l.actor).name)}</b><span class="kind ${esc(l.kind)}">${esc(l.kind)}</span><span class="faint">${ago(l.at)}</span></div><div class="ev-msg">${inline(l.message)}</div></div></div>`).join('')}</div></div>
+    </div>`;
+}
+
+// --- actions
+function openTicket(id) { openId = id; render(); }
+async function sendAnswer(id, text) {
+  if (!text.trim()) return toast('Write an answer or pick an option');
+  await api('POST', `/api/tickets/${id}/answer`, { actor: 'cto', answer: text.trim() });
+  $$(`[data-keep$="-${id}"]`).forEach((el) => (el.value = ''));
+  toast('Answer sent to the PM', true);
+}
+
+document.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-open],[data-answer],[data-answer-text],[data-art],[data-close],#d-close,#d-reopen,#d-backlog,#d-archive,#d-note');
+  if (!el) return;
+  if (el.dataset.close) return $(`#${el.dataset.close}`).classList.remove('open');
+  if (el.id === 'd-close') { openId = null; return render(); }
+  if (el.dataset.answer) return sendAnswer(el.dataset.answer, el.dataset.value);
+  if (el.dataset.answerText) return sendAnswer(el.dataset.answerText, $(`[data-keep="${el.dataset.src}"]`)?.value || '');
+  if (el.dataset.art) return viewArtifact(...el.dataset.art.split(':'));
+  if (el.id === 'd-reopen') return api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', status: 'backlog', note: 'Reopened by the CTO' });
+  if (el.id === 'd-backlog') return api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', status: 'backlog', note: 'Parked by the CTO' });
+  if (el.id === 'd-archive') { const t = B.tickets.find((x) => x.id === openId); await api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) openId = null; return render(); }
+  if (el.id === 'd-note') {
+    const ta = $(`[data-keep="note-${openId}"]`); const msg = ta.value.trim(); if (!msg) return;
+    await api('POST', `/api/tickets/${openId}/log`, { actor: 'cto', message: msg, kind: 'comment' }); ta.value = ''; return toast('Note sent to the PM', true);
+  }
+  if (el.dataset.open) return openTicket(el.dataset.open);
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${openId}`, { actor: 'cto', priority: ev.target.value });
+});
+
+async function viewArtifact(id, n) {
+  const t = B.tickets.find((x) => x.id === id); const a = t.artifacts[n];
+  $('#v-title').textContent = a.label;
+  const body = $('#v-body');
+  if (a.kind === 'url') { window.open(a.path, '_blank', 'noopener'); return; }
+  const url = `/api/tickets/${id}/artifacts/${n}`;
+  $('#v-open').href = url;
+  const ext = (a.path.split('.').pop() || '').toLowerCase();
+  if (['html', 'htm', 'svg'].includes(ext)) body.innerHTML = `<iframe class="viewer" sandbox="allow-scripts" src="${url}"></iframe>`;
+  else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) body.innerHTML = `<img class="viewer" src="${url}" alt="">`;
+  else {
+    body.innerHTML = '<div class="muted">Loading…</div>';
+    const res = await fetch(url); const txt = await res.text();
+    if (!res.ok) { body.innerHTML = `<div class="muted">${esc((() => { try { return JSON.parse(txt).error; } catch { return txt; } })())}</div>`; }
+    else body.innerHTML = ext === 'md' || ext === 'markdown' ? `<div class="md">${md(txt)}</div>` : `<div class="md"><pre><code>${esc(txt)}</code></pre></div>`;
+  }
+  $('#viewer-scrim').classList.add('open');
+}
+
+function openNew() { $('#new-scrim').classList.add('open'); setTimeout(() => $('#n-title').focus(), 30); }
+async function createTicket() {
+  const title = $('#n-title').value.trim(); if (!title) return toast('Give the ticket a title');
+  const t = await api('POST', '/api/tickets', { actor: 'cto', title, description: $('#n-desc').value, type: $('#n-type').value, priority: $('#n-prio').value, acceptance: $('#n-ac').value });
+  ['#n-title', '#n-desc', '#n-ac'].forEach((s) => ($(s).value = ''));
+  $('#new-scrim').classList.remove('open');
+  toast(`${t.id} created — the PM will pick it up`, true);
+}
+$('#btn-new').onclick = openNew;
+$('#n-create').onclick = createTicket;
+$('#btn-settings').onclick = () => { $('#s-wip').value = B.settings.wipLimit; $('#s-pr').checked = !!B.settings.allowPR; $('#settings-scrim').classList.add('open'); };
+$('#s-save').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: $('#s-wip').value, allowPR: $('#s-pr').checked }); $('#settings-scrim').classList.remove('open'); toast('Settings saved', true); };
+
+document.addEventListener('keydown', (e) => {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (e.key === 'Escape') { const open = $$('.scrim.open'); if (open.length) open.forEach((s) => s.classList.remove('open')); else if (openId) { openId = null; render(); } }
+  else if ((e.key === 'n' || e.key === 'N') && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openNew(); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('#new-scrim').classList.contains('open')) createTicket();
+});
+$$('.scrim').forEach((s) => s.addEventListener('mousedown', (e) => { if (e.target === s) s.classList.remove('open'); }));
+
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.addEventListener('board', (e) => { B = JSON.parse(e.data); render(); $('#live').classList.add('on'); $('#live-text').textContent = 'live'; });
+  es.onerror = () => { $('#live').classList.remove('on'); $('#live-text').textContent = 'reconnecting…'; };
+}
+connect();
+setInterval(render, 30000);
+</script>
+</body>
+</html>
