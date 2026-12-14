@@ -4,13 +4,15 @@
 //
 //   node server.mjs --data <project>/.cto-team [--port 4747] [--name "Project"] [--strict-port]
 import http from 'node:http';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ROSTER, ROLE_IDS, ACTORS, COLUMNS, STATUS_IDS, PRIORITIES, TYPES, VERSION, parseArgs, nowIso,
 } from './common.mjs';
+import { openStore, DOC_KINDS } from './store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -22,7 +24,8 @@ const BOARD_FILE = path.join(DATA_DIR, 'board.json');
 const SERVER_FILE = path.join(DATA_DIR, 'server.json');
 const UI_FILE = path.join(HERE, '..', 'ui', 'index.html');
 const MAX_EVENTS = 2000;
-const MAX_TICKET_LOG = 400;
+const MAX_TICKET_LOG = 400; // kept in memory per ticket; the database keeps every line
+const PUBLIC_LOG = 40; // log lines per ticket sent to the page; the ticket modal fetches the rest
 const MAX_BODY = 1024 * 1024;
 const MAX_WAIT_S = 280;
 
@@ -66,33 +69,24 @@ function migrate(b) {
   return out;
 }
 
+const store = openStore(DATA_DIR);
+
 function load() {
-  try {
-    return migrate(JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8')));
-  } catch (e) {
-    if (e.code !== 'ENOENT') {
-      const bad = `${BOARD_FILE}.corrupt-${Date.now()}`;
-      try { fs.copyFileSync(BOARD_FILE, bad); } catch { /* nothing to keep */ }
-      console.error(`board.json unreadable (${e.message}); kept a copy at ${bad} and started fresh`);
+  if (store.empty() && fs.existsSync(BOARD_FILE)) {
+    try {
+      store.importBoard(migrate(JSON.parse(fs.readFileSync(BOARD_FILE, 'utf8'))));
+      fs.renameSync(BOARD_FILE, `${BOARD_FILE}.imported-${Date.now()}`);
+      console.log('Imported board.json into board.db');
+    } catch (e) {
+      console.error(`Could not import board.json (${e.message}); it is left untouched and the board starts empty`);
     }
-    return migrate({});
   }
+  return migrate(store.loadBoard(MAX_TICKET_LOG) || {});
 }
 
 let board = load();
 
-function save() {
-  const json = JSON.stringify(board, null, 2);
-  const tmp = `${BOARD_FILE}.tmp`;
-  try {
-    fs.writeFileSync(tmp, json);
-    fs.renameSync(tmp, BOARD_FILE);
-  } catch {
-    // Windows can refuse the rename while another process holds the file open.
-    fs.writeFileSync(BOARD_FILE, json);
-    try { fs.unlinkSync(tmp); } catch { /* already gone */ }
-  }
-}
+const save = () => store.persist(board);
 
 const roleName = (id) => (id === 'cto' ? 'CTO' : ROSTER.find((r) => r.id === id)?.name || id);
 
@@ -102,7 +96,7 @@ function emit(type, actor, ticketId, message, extra = {}) {
     message: message || '', inbox: actor === 'cto', ...extra,
   };
   board.events.push(ev);
-  if (board.events.length > MAX_EVENTS) board.events.splice(0, board.events.length - MAX_EVENTS);
+  if (board.events.length > 500) board.events.splice(0, board.events.length - 500);
   return ev;
 }
 
@@ -131,13 +125,20 @@ function releaseAgentsOn(ticketId) {
   }
 }
 
+/** A ticket as the page sees it: the recent log only (the modal fetches the full one). */
+function publicTicket(t) {
+  return { ...t, log: t.log.slice(-PUBLIC_LOG), logCount: t.log.length };
+}
+
 function publicBoard() {
   return {
     ...board,
+    tickets: board.tickets.map(publicTicket),
     events: board.events.slice(-150),
     roster: ROSTER,
     columns: COLUMNS,
     server: { version: VERSION, pid: process.pid, port: activePort, startedAt, dataDir: DATA_DIR },
+    remote: publicRemote(),
   };
 }
 
@@ -146,9 +147,16 @@ function publicBoard() {
 const streams = new Set();
 let waiters = [];
 
+let sentSeq = board.seq;
 function commit() {
-  save();
-  const payload = `event: board\ndata: ${JSON.stringify(publicBoard())}\n\n`;
+  const changed = save();
+  const patch = {
+    tickets: board.tickets.filter((t) => changed.has(t.id)).map(publicTicket),
+    events: board.events.filter((e) => e.seq > sentSeq),
+    agents: board.agents, settings: board.settings, seq: board.seq, nextId: board.nextId, remote: publicRemote(),
+  };
+  sentSeq = board.seq;
+  const payload = `event: patch\ndata: ${JSON.stringify(patch)}\n\n`;
   for (const res of streams) res.write(payload);
   if (waiters.length) {
     const still = [];
@@ -161,7 +169,7 @@ function commit() {
   }
 }
 
-const inboxSince = (since) => board.events.filter((e) => e.inbox && e.seq > since);
+const inboxSince = (since) => store.inboxSince(since);
 
 setInterval(() => { for (const res of streams) res.write(': ping\n\n'); }, 25000).unref();
 
@@ -305,20 +313,112 @@ function logTicket(id, body) {
   return t;
 }
 
+function kindFor(label, file) {
+  const s = `${label} ${file}`.toLowerCase();
+  if (/\bqa\b|test report/.test(s)) return 'qa';
+  if (/research|market|competitor/.test(s)) return 'research';
+  if (/mockup|\.html?$|\.svg$|\.png$|\.jpe?g$/.test(s)) return 'mockup';
+  if (/design|architect|spec|adr/.test(s)) return 'design';
+  if (/runbook|playbook/.test(s)) return 'runbook';
+  return 'report';
+}
+
+function readDocSource(raw) {
+  const abs = path.resolve(PROJECT_ROOT, raw);
+  let real;
+  try { real = fs.realpathSync(abs); } catch { bad(`file not found: ${abs}`); }
+  if (!isInside(real, PROJECT_ROOT) && !isInside(real, DATA_DIR)) bad('file is outside the project');
+  if (/^\.env/i.test(path.basename(real))) bad('refusing to store env files');
+  const stat = fs.statSync(real);
+  if (!stat.isFile()) bad('not a file');
+  if (stat.size > 8 * 1024 * 1024) bad('file is larger than 8 MB');
+  return { abs: real, buf: fs.readFileSync(real), ext: path.extname(real).toLowerCase() || '.txt' };
+}
+
+/** A deliverable is attached to the ticket and stored as a versioned document in the wiki. */
 function addArtifact(id, body) {
   const t = ticketOr404(id);
   const actor = actorOf(body, 'pm');
   const raw = str(body.path, 1000).trim();
   if (!raw) bad('path is required');
   const isUrl = /^https?:\/\//i.test(raw);
-  const abs = isUrl ? raw : path.resolve(PROJECT_ROOT, raw);
-  const label = str(body.label, 200).trim() || path.basename(abs);
-  const existing = t.artifacts.find((a) => a.path === abs);
-  if (existing) existing.label = label;
-  else t.artifacts.push({ label, path: abs, kind: isUrl ? 'url' : 'file', by: actor, at: nowIso() });
-  addLog(t, actor, 'artifact', `Attached ${label}`);
-  emit('ticket.artifact', actor, t.id, label);
+  if (isUrl) {
+    const label = str(body.label, 200).trim() || raw;
+    if (!t.artifacts.some((a) => a.path === raw)) t.artifacts.push({ label, path: raw, kind: 'url', by: actor, at: nowIso() });
+    addLog(t, actor, 'artifact', `Attached ${label}`);
+    emit('ticket.artifact', actor, t.id, label);
+    return t;
+  }
+  const src = readDocSource(raw);
+  const label = str(body.label, 200).trim() || path.basename(src.abs);
+  let docId = store.findDocBySource(src.abs, t.id);
+  let unchanged = false;
+  if (docId) ({ unchanged } = store.addVersion(docId, { buf: src.buf, ext: src.ext, by: actor, note: str(body.note, 300), source: src.abs }));
+  else docId = store.createDoc({ title: label, kind: oneOf(body.kind, DOC_KINDS, kindFor(label, src.abs)), ticket: t.id, by: actor, buf: src.buf, ext: src.ext, source: src.abs }).id;
+  const existing = t.artifacts.find((a) => a.doc === docId || a.path === src.abs);
+  if (existing) Object.assign(existing, { label, doc: docId, path: src.abs, kind: 'file' });
+  else t.artifacts.push({ label, path: src.abs, kind: 'file', doc: docId, by: actor, at: nowIso() });
+  const v = store.getDoc(docId).version;
+  addLog(t, actor, 'artifact', unchanged ? `Re-attached ${label} (no changes)` : `${v > 1 ? 'Updated' : 'Attached'} ${label}${v > 1 ? ` (version ${v})` : ''}`);
+  emit('ticket.artifact', actor, t.id, label, { doc: docId });
   return t;
+}
+
+// ---------------------------------------------------------------- documents (wiki)
+
+function docOr404(id) {
+  const d = store.getDoc(String(id).toUpperCase());
+  if (!d) throw new HttpError(404, `no document ${id}`);
+  return d;
+}
+
+function createDocument(body) {
+  const actor = actorOf(body, 'pm');
+  const title = short(actor, 'title', str(body.title, 200).trim());
+  if (!title) bad('title is required');
+  const ticket = body.ticket ? ticketOr404(body.ticket).id : null;
+  let buf, ext, source = null;
+  if (body.path) ({ buf, ext, abs: source } = readDocSource(str(body.path, 1000).trim()));
+  else { buf = Buffer.from(str(body.content, 2000000), 'utf8'); ext = '.md'; }
+  const d = store.createDoc({ title, kind: oneOf(body.kind, DOC_KINDS, 'wiki'), ticket, by: actor, buf, ext, note: str(body.note, 300), source });
+  if (ticket) {
+    const t = ticketOr404(ticket);
+    t.artifacts.push({ label: title, path: source || `doc:${d.id}`, kind: 'file', doc: d.id, by: actor, at: nowIso() });
+    addLog(t, actor, 'artifact', `Wrote ${title}`);
+  }
+  emit('doc.created', actor, ticket, `${d.id} ${title}`, { doc: d.id });
+  return d;
+}
+
+function updateDocument(id, body) {
+  const actor = actorOf(body, 'pm');
+  const d = docOr404(id);
+  let buf, ext, source = null;
+  if (body.path) ({ buf, ext, abs: source } = readDocSource(str(body.path, 1000).trim()));
+  else if (body.content !== undefined) { buf = Buffer.from(str(body.content, 2000000), 'utf8'); ext = d.ext || '.md'; }
+  if (buf) {
+    const { doc, unchanged } = store.addVersion(d.id, { buf, ext, by: actor, note: str(body.note, 300), source });
+    if (!unchanged) emit('doc.updated', actor, doc.ticket, `${doc.id} ${doc.title} (version ${doc.version})`, { doc: doc.id });
+  }
+  if (body.title || body.kind || body.status) {
+    store.patchDoc(d.id, {
+      title: body.title ? short(actor, 'title', str(body.title, 200).trim()) : null,
+      kind: body.kind ? oneOf(body.kind, DOC_KINDS, d.kind) : null,
+      status: body.status ? oneOf(body.status, ['current', 'draft', 'outdated'], d.status) : null,
+    });
+  }
+  return store.getDoc(d.id);
+}
+
+function serveDoc(res, id, version) {
+  const d = docOr404(id);
+  const c = store.docContent(d.id, version);
+  if (!c || !fs.existsSync(c.file)) throw new HttpError(404, 'document content is missing');
+  const type = CONTENT_TYPES[c.ext] || 'application/octet-stream';
+  const headers = { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+  if (type.startsWith('text/html') || type.startsWith('image/svg')) headers['content-security-policy'] = 'sandbox allow-scripts';
+  res.writeHead(200, headers);
+  fs.createReadStream(c.file).pipe(res);
 }
 
 function escalate(id, body) {
@@ -472,7 +572,7 @@ const CONTENT_TYPES = {
   '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-  '.csv': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8',
+  '.csv': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.markdown': 'text/plain; charset=utf-8', '.pdf': 'application/pdf',
 };
 
 function isInside(child, parent) {
@@ -484,6 +584,7 @@ function serveArtifact(res, id, n) {
   const t = ticketOr404(id);
   const a = t.artifacts[Number(n)];
   if (!a || a.kind !== 'file') throw new HttpError(404, 'no such artifact');
+  if (a.doc) return serveDoc(res, a.doc);
   let real;
   try { real = fs.realpathSync(a.path); } catch { throw new HttpError(404, `file not found: ${a.path}`); }
   if (!isInside(real, PROJECT_ROOT) && !isInside(real, DATA_DIR)) throw new HttpError(403, 'artifact is outside the project folder');
@@ -499,6 +600,130 @@ function serveArtifact(res, id, n) {
   fs.createReadStream(real).pipe(res);
 }
 
+// ---------------------------------------------------------------- PM sessions (Claude Code background sessions)
+
+const sameDir = (a, b) => path.resolve(a || '').toLowerCase() === path.resolve(b || '').toLowerCase();
+const SESSION_ID = /^[\w.-]{1,100}$/;
+
+function claude(args, timeout = 30000) {
+  return new Promise((resolve, reject) => {
+    execFile('claude', args, { cwd: PROJECT_ROOT, timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) reject(new HttpError(err.code === 'ENOENT' ? 501 : 500, err.code === 'ENOENT' ? 'Claude Code (claude) is not installed on this machine' : (stderr || err.message).trim().slice(0, 400)));
+      else resolve(stdout);
+    });
+  });
+}
+
+async function listSessions() {
+  const all = JSON.parse(await claude(['agents', '--json']) || '[]');
+  return all.filter((x) => sameDir(x.cwd, PROJECT_ROOT)).map((x) => ({
+    id: x.id || x.sessionId, name: x.name || '', kind: x.kind, status: x.state === 'done' ? 'done' : x.status, pid: x.pid,
+    startedAt: x.startedAt ? new Date(x.startedAt).toISOString() : null, pm: /cto-team|cto team/i.test(x.name || ''),
+  })).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+}
+
+async function startSession(body, req) {
+  const instruction = str(body.instruction, 600).replace(/\s+/g, ' ').trim();
+  const model = oneOf(body.model, ['opus', 'sonnet'], 'opus');
+  const mode = oneOf(body.mode, ['auto', 'acceptEdits', 'manual'], 'auto');
+  const name = `CTO Team PM · ${board.project.name}${instruction ? ` · ${instruction.slice(0, 40)}` : ''}`;
+  const out = await claude(['--bg', '--model', model, '--permission-mode', mode, '--name', name, `/cto-team ${instruction}`.trim()], 60000);
+  const id = (out.match(/backgrounded\s*·\s*([\w-]+)/i) || out.match(/claude attach ([\w-]+)/) || [])[1] || '';
+  emit('session.started', 'cto', null, `Started a PM session${instruction ? `: ${instruction}` : ''}`, { session: id, by: req.user || null });
+  return { id, name, output: out.trim().slice(0, 500) };
+}
+
+function openTerminal(id) {
+  const cmd = ['claude', 'attach', id];
+  let child;
+  if (process.platform === 'win32') child = spawn('wt', ['-d', PROJECT_ROOT, ...cmd], { detached: true, stdio: 'ignore', windowsHide: false });
+  else if (process.platform === 'darwin') child = spawn('osascript', ['-e', `tell application "Terminal" to do script "cd ${JSON.stringify(PROJECT_ROOT).slice(1, -1)} && claude attach ${id}"`], { detached: true, stdio: 'ignore' });
+  else child = spawn('x-terminal-emulator', ['-e', ...cmd], { cwd: PROJECT_ROOT, detached: true, stdio: 'ignore' });
+  child.on('error', () => { if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'cmd', '/k', ...cmd], { cwd: PROJECT_ROOT, detached: true, stdio: 'ignore' }).unref(); });
+  child.unref();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- remote access (Cloudflare Tunnel + Access)
+
+const remote = () => store.meta('remote', {});
+let tunnel = { proc: null, state: 'off', restarts: 0, error: '' };
+
+function publicRemote() {
+  const r = remote();
+  if (!r.hostname) return null;
+  return { hostname: r.hostname, url: `https://${r.hostname}`, tunnel: r.tunnel || null, tunnelState: tunnel.state, protected: !!(r.teamDomain && r.aud), error: tunnel.error };
+}
+
+function startTunnel() {
+  const r = remote();
+  if (!r.tunnel || tunnel.proc) return;
+  tunnel.state = 'starting';
+  const p = spawn('cloudflared', ['tunnel', '--no-autoupdate', 'run', '--url', `http://127.0.0.1:${activePort}`, r.tunnel], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  tunnel.proc = p;
+  p.stderr.on('data', (d) => {
+    const line = d.toString();
+    if (/Registered tunnel connection/i.test(line)) { tunnel.state = 'up'; tunnel.error = ''; tunnel.restarts = 0; commit(); }
+    else if (/\bERR\b/.test(line)) tunnel.error = line.replace(/^.*?ERR\s*/, '').trim().slice(0, 200);
+  });
+  p.on('error', (e) => { tunnel.error = e.code === 'ENOENT' ? 'cloudflared is not installed' : e.message; });
+  p.on('exit', () => {
+    tunnel.proc = null;
+    tunnel.state = 'down';
+    if (remote().tunnel && tunnel.restarts++ < 50) setTimeout(startTunnel, Math.min(60000, 2000 * tunnel.restarts)).unref();
+    commit();
+  });
+}
+function stopTunnel() { if (tunnel.proc) { tunnel.restarts = 999; tunnel.proc.kill(); } tunnel.state = 'off'; }
+
+function setRemote(body) {
+  if (body.off) { store.setMeta('remote', {}); stopTunnel(); emit('remote.changed', 'cto', null, 'Remote access turned off'); return publicRemote(); }
+  const host = str(body.hostname, 200).trim().toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) bad('hostname must be a domain name such as board.example.com');
+  const r = {
+    hostname: host,
+    teamDomain: str(body.teamDomain, 200).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || null,
+    aud: str(body.aud, 200).trim() || null,
+    tunnel: str(body.tunnel, 100).trim() || null,
+  };
+  if (r.tunnel && !/^[\w.-]+$/.test(r.tunnel)) bad('tunnel must be a tunnel name or id');
+  store.setMeta('remote', r);
+  stopTunnel(); tunnel.restarts = 0;
+  if (r.tunnel) setTimeout(startTunnel, 200);
+  emit('remote.changed', 'cto', null, `Remote access at https://${host}${r.aud ? ' behind Cloudflare Access' : ' (locked until Cloudflare Access is configured)'}`);
+  return publicRemote();
+}
+
+let certs = { at: 0, team: '', keys: [] };
+async function accessKeys(team) {
+  if (certs.team === team && Date.now() - certs.at < 3600e3) return certs.keys;
+  const r = await fetch(`https://${team}/cdn-cgi/access/certs`);
+  if (!r.ok) throw new HttpError(503, 'could not load Cloudflare Access keys');
+  certs = { at: Date.now(), team, keys: (await r.json()).keys || [] };
+  return certs.keys;
+}
+const cookie = (req, name) => (req.headers.cookie || '').split(/;\s*/).map((c) => c.split('=')).find(([k]) => k === name)?.[1];
+
+/** Requests that arrive through the tunnel must carry a valid Cloudflare Access token for this application. */
+async function verifyAccess(req) {
+  const r = remote();
+  if (!r.teamDomain || !r.aud) throw new HttpError(403, 'remote access is locked until Cloudflare Access is configured');
+  const token = req.headers['cf-access-jwt-assertion'] || cookie(req, 'CF_Authorization');
+  if (!token) throw new HttpError(401, 'sign in through Cloudflare Access');
+  const [h, p, sig] = String(token).split('.');
+  let header, payload;
+  try { header = JSON.parse(Buffer.from(h, 'base64url')); payload = JSON.parse(Buffer.from(p, 'base64url')); } catch { throw new HttpError(401, 'bad access token'); }
+  if (header.alg !== 'RS256') throw new HttpError(401, 'bad access token');
+  let keys = await accessKeys(r.teamDomain);
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) { certs.at = 0; keys = await accessKeys(r.teamDomain); jwk = keys.find((k) => k.kid === header.kid); }
+  if (!jwk) throw new HttpError(401, 'unknown access key');
+  const ok = crypto.verify('RSA-SHA256', Buffer.from(`${h}.${p}`), crypto.createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(sig, 'base64url'));
+  const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!ok || !aud.includes(r.aud) || payload.iss !== `https://${r.teamDomain}` || !(payload.exp * 1000 > Date.now())) throw new HttpError(401, 'access token rejected');
+  return payload.email || payload.sub || 'remote';
+}
+
 // ---------------------------------------------------------------- http
 
 let activePort = BASE_PORT;
@@ -510,6 +735,7 @@ function send(res, status, data) {
 }
 
 function readBody(req) {
+  if (req.bodyCache) return Promise.resolve(req.bodyCache);
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -526,13 +752,12 @@ function readBody(req) {
   });
 }
 
-function hostAllowed(req) {
-  const host = (req.headers.host || '').toLowerCase();
-  return host === `127.0.0.1:${activePort}` || host === `localhost:${activePort}`;
-}
+const isLocalHost = (req) => { const host = (req.headers.host || '').toLowerCase(); return host === `127.0.0.1:${activePort}` || host === `localhost:${activePort}`; };
+const isRemoteHost = (req) => { const r = remote(); return !!r.hostname && (req.headers.host || '').toLowerCase() === r.hostname; };
 function originAllowed(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // CLI and curl send none
+  if (req.remote) return origin === `https://${remote().hostname}`;
   return origin === `http://127.0.0.1:${activePort}` || origin === `http://localhost:${activePort}`;
 }
 
@@ -546,7 +771,7 @@ async function route(req, res) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(fs.readFileSync(UI_FILE));
   }
-  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, version: VERSION, pid: process.pid, port: activePort, dataDir: DATA_DIR, project: board.project.name });
+  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, remote: publicRemote(), version: VERSION, pid: process.pid, port: activePort, dataDir: DATA_DIR, project: board.project.name });
   if (m === 'GET' && p === '/api/board') return send(res, 200, publicBoard());
   if (m === 'GET' && p === '/api/stream') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -574,7 +799,19 @@ async function route(req, res) {
       waiters.push(w);
     });
   }
-  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) return send(res, 200, ticketOr404(match[1]));
+  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) { const t = ticketOr404(match[1]); return send(res, 200, { ...t, log: store.fullLog(t.id) }); }
+  if (m === 'GET' && p === '/api/docs') return send(res, 200, store.listDocs({ kind: url.searchParams.get('kind'), ticket: url.searchParams.get('ticket'), q: url.searchParams.get('q') }));
+  if (m === 'GET' && p === '/api/decisions') return send(res, 200, store.decisions());
+  if (m === 'GET' && p === '/api/events') return send(res, 200, store.eventsBefore(Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER));
+  if (m === 'GET' && (match = p.match(/^\/api\/docs\/([^/]+)$/))) return send(res, 200, docOr404(match[1]));
+  if (m === 'GET' && (match = p.match(/^\/api\/docs\/([^/]+)\/raw$/))) return serveDoc(res, match[1], url.searchParams.get('v'));
+  if (m === 'GET' && p === '/api/sessions') return send(res, 200, await listSessions());
+  if (m === 'GET' && (match = p.match(/^\/api\/sessions\/([^/]+)\/logs$/))) {
+    if (!SESSION_ID.test(match[1])) bad('bad session id');
+    const raw = await claude(['logs', match[1]]);
+    const text = raw.replace(/\x1b\][^\x07]*(\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n');
+    return send(res, 200, { text: text.slice(-20000) });
+  }
   if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)\/artifacts\/(\d+)$/))) return serveArtifact(res, match[1], match[2]);
 
   // ---- mutations
@@ -582,7 +819,18 @@ async function route(req, res) {
     if (!originAllowed(req)) throw new HttpError(403, 'cross-origin request refused');
     const body = await readBody(req);
     let out;
-    if (m === 'POST' && p === '/api/tickets') out = createTicket(body);
+    if (m === 'POST' && p === '/api/sessions') return send(res, 200, await startSession(body, req));
+    if (m === 'POST' && (match = p.match(/^\/api\/sessions\/([^/]+)\/(stop|open)$/))) {
+      if (!SESSION_ID.test(match[1])) bad('bad session id');
+      if (match[2] === 'open') { if (req.remote) throw new HttpError(403, 'a terminal can only be opened on this computer'); return send(res, 200, openTerminal(match[1])); }
+      await claude(['stop', match[1]]);
+      emit('session.stopped', 'cto', null, 'Stopped a PM session', { session: match[1] }); commit();
+      return send(res, 200, { ok: true });
+    }
+    if (m === 'POST' && p === '/api/remote') { if (req.remote) throw new HttpError(403, 'remote access can only be changed on this computer'); out = setRemote(body); }
+    else if (m === 'POST' && p === '/api/docs') out = createDocument(body);
+    else if (m === 'PATCH' && (match = p.match(/^\/api\/docs\/([^/]+)$/))) out = updateDocument(match[1], body);
+    else if (m === 'POST' && p === '/api/tickets') out = createTicket(body);
     else if (m === 'PATCH' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) out = patchTicket(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/log$/))) out = logTicket(match[1], body);
     else if (m === 'POST' && (match = p.match(/^\/api\/tickets\/([^/]+)\/artifacts$/))) out = addArtifact(match[1], body);
@@ -592,6 +840,7 @@ async function route(req, res) {
     else if (m === 'POST' && (match = p.match(/^\/api\/agents\/([^/]+)$/))) out = setAgentState(match[1], body);
     else if (m === 'PATCH' && p === '/api/settings') out = patchSettings(body);
     else if (m === 'POST' && p === '/api/shutdown') {
+      if (req.remote) throw new HttpError(403, 'the board can only be stopped on this computer');
       send(res, 200, { ok: true });
       setTimeout(shutdown, 50);
       return undefined;
@@ -604,7 +853,16 @@ async function route(req, res) {
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostAllowed(req)) throw new HttpError(403, 'host not allowed');
+    if (isRemoteHost(req)) {
+      req.remote = true;
+      req.user = await verifyAccess(req);
+      // Remote people act as the CTO; the team's CLI only runs on this computer.
+      if (req.method !== 'GET') {
+        const b = await readBody(req);
+        if (b.actor && b.actor !== 'cto') throw new HttpError(403, 'remote changes are made as the CTO');
+        req.bodyCache = b;
+      }
+    } else if (!isLocalHost(req)) throw new HttpError(403, 'host not allowed');
     await route(req, res);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
@@ -627,6 +885,7 @@ function shutdown() {
     if (info.pid === process.pid) fs.unlinkSync(SERVER_FILE);
   } catch { /* already gone */ }
   for (const res of streams) res.end();
+  stopTunnel();
   server.close();
   process.exit(0);
 }
@@ -640,9 +899,19 @@ function listen(port, triesLeft) {
     else { console.error(e.message); process.exit(1); }
   });
   server.listen(port, HOST, () => {
-    if (!fs.existsSync(BOARD_FILE)) save();
+    save();
     writeServerFile();
     for (const t of board.tickets) if (t.pr && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
+    // Older boards kept deliverables only as file paths: copy each into the wiki once, so it is versioned and searchable.
+    for (const t of board.tickets) for (const a of t.artifacts) {
+      if (a.kind !== 'file' || a.doc) continue;
+      try {
+        const src = readDocSource(a.path);
+        a.doc = store.findDocBySource(src.abs, t.id) || store.createDoc({ title: a.label, kind: kindFor(a.label, src.abs), ticket: t.id, by: a.by || 'pm', buf: src.buf, ext: src.ext, source: src.abs }).id;
+      } catch { /* file gone or outside the project: keep the path */ }
+    }
+    save();
+    startTunnel();
     console.log(`CTO Team board for "${board.project.name}" at http://${HOST}:${activePort}  (data: ${DATA_DIR})`);
   });
 }

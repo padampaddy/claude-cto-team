@@ -27,6 +27,23 @@ Click any ticket to open it in a **modal**: the one-line summary first, any revi
 
 Ticket text stays short because the server enforces it: titles 80 characters, summaries 200, log lines 280, descriptions 1,500. Longer material goes in attached documents.
 
+- **Wiki**: every research note, design, mockup, QA report and runbook the team writes, versioned and full-text searchable, with links between pages and tickets (`[[Page title]]`, `T-12`) and a decision log of every decision on any ticket.
+- **PM sessions**: start a new PM as a background Claude Code session (optionally focused, e.g. "Only work on T-12"), see every Claude session in the project, read its output, open it in a terminal, or stop it. Uses `claude --bg`; the project folder must already be trusted in Claude Code.
+
+### Storage
+
+Each project keeps its board in `<project>/.cto-team/board.db`, a SQLite database (Node's built-in `node:sqlite`, Node 22.13 or newer; still no dependencies). Changes write single rows, the page receives only what changed, and the full history of every ticket is kept. Document bytes live as content-addressed files in `.cto-team/blobs/`. A `board.json` from older versions is imported automatically on first start.
+
+### Remote access (Cloudflare Tunnel + Access)
+
+The board can be reached from anywhere behind a Cloudflare login:
+
+1. `cloudflared tunnel login`, then `cloudflared tunnel create cto-team` and `cloudflared tunnel route dns cto-team board.example.com`.
+2. In Cloudflare Zero Trust, add a self-hosted Access application for `board.example.com` with a policy allowing your email, and copy its **Application Audience (AUD) tag**.
+3. `node board.mjs remote --hostname board.example.com --team-domain <team>.cloudflareaccess.com --aud <AUD> --tunnel cto-team`
+
+The board server then runs the tunnel itself and checks the Cloudflare Access token on every remote request, so a request without a valid login is refused even if it reaches the tunnel. Until the AUD is set, remote requests are refused. Stopping the board, starting PM terminals and changing remote settings only work on the computer itself.
+
 It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
 
 ## Install

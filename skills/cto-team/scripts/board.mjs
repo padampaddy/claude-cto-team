@@ -56,6 +56,18 @@ Writing
   done <id> "<summary>"
   archive <id>
   settings --wip N | --open-prs true|false  (as cto, relayed by the PM)
+
+Wiki (documents are versioned and searchable; ticket artifacts land here too)
+  docs [--kind k] [--ticket T-1]           list documents, newest first
+  doc search "<words>"                     full-text search across every document
+  doc show <D-1> [--version N]             print a document (text) with its links
+  doc new "<title>" (--file <path> | --content "..") [--kind wiki|research|design|mockup|qa|runbook|decision|report] [--ticket T-1]
+  doc update <D-1> (--file <path> | --content "..") [--note "what changed"] [--title ..] [--status current|draft|outdated]
+  decisions                                every decision logged on any ticket, newest first
+
+Remote access (run on this computer)
+  remote --hostname board.example.com --team-domain <team>.cloudflareaccess.com --aud <application AUD tag> [--tunnel <name>]
+  remote --off
 `;
 
 // ---------------------------------------------------------------- helpers
@@ -79,6 +91,9 @@ async function healthy(info) {
     return h;
   } catch { return false; }
 }
+
+const base = () => readServerInfo()?.url || '';
+const printDoc = (d) => console.log(`${d.id} · ${d.kind} · version ${d.version} · ${d.title}${d.ticket ? ` · ${d.ticket}` : ''}`);
 
 async function api(method, p, body) {
   const info = readServerInfo();
@@ -360,6 +375,48 @@ async function run() {
       });
       print(t);
       console.log('Review requested. The CTO approves or asks for changes on the board. Tell them in chat in two lines, then keep other tickets moving.');
+      return undefined;
+    }
+    case 'docs': {
+      const ds = await api('GET', `/api/docs?${new URLSearchParams(Object.entries({ kind: opts.kind, ticket: opts.ticket }).filter(([, v]) => typeof v === 'string'))}`);
+      for (const d of ds) console.log(`${d.id.padEnd(6)} ${d.kind.padEnd(9)} v${d.version}  ${one(d.title, 70).padEnd(70)} ${d.ticket || ''}  ${ago(d.updated_at)}`);
+      if (!ds.length) console.log('No documents yet.');
+      return undefined;
+    }
+    case 'decisions': {
+      for (const d of await api('GET', '/api/decisions')) console.log(`${d.ticket.padEnd(6)} ${ago(d.at).padEnd(8)} ${one(d.message, 150)}`);
+      return undefined;
+    }
+    case 'doc': {
+      const sub = pos[0];
+      if (sub === 'search') {
+        const ds = await api('GET', `/api/docs?q=${encodeURIComponent(need(pos[1], 'search words'))}`);
+        for (const d of ds) console.log(`${d.id.padEnd(6)} ${d.kind.padEnd(9)} ${one(d.title, 60)}${d.ticket ? ` (${d.ticket})` : ''}\n       ${one(d.snippet, 160)}`);
+        if (!ds.length) console.log('No matches.');
+        return undefined;
+      }
+      if (sub === 'show') {
+        const id = need(pos[1], 'document id');
+        const d = await api('GET', `/api/docs/${id}`);
+        console.log(`${d.id}  ${d.title}  (${d.kind}, version ${d.version}, ${d.status})${d.ticket ? `  ticket ${d.ticket}` : ''}`);
+        if (d.links.length) console.log(`Links to: ${d.links.join(', ')}`);
+        if (d.backlinks.length) console.log(`Linked from: ${d.backlinks.join(', ')}`);
+        const r = await fetch(`${base()}/api/docs/${id}/raw${opts.version ? `?v=${opts.version}` : ''}`);
+        const type = r.headers.get('content-type') || '';
+        console.log(`\n${/text|json|svg/.test(type) ? await r.text() : `(binary ${type}; open it on the board)`}`);
+        return undefined;
+      }
+      if (sub === 'new') {
+        return printDoc(await api('POST', '/api/docs', { actor: ACTOR, title: need(pos[1], 'title'), path: opts.file, content: opts.content, kind: opts.kind, ticket: opts.ticket, note: opts.note }));
+      }
+      if (sub === 'update') {
+        return printDoc(await api('PATCH', `/api/docs/${need(pos[1], 'document id')}`, { actor: ACTOR, path: opts.file, content: opts.content, note: opts.note, title: opts.title, kind: opts.kind, status: opts.status }));
+      }
+      return die('doc needs: search | show | new | update');
+    }
+    case 'remote': {
+      const body = opts.off ? { actor: 'cto', off: true } : { actor: 'cto', hostname: need(opts.hostname, '--hostname'), teamDomain: opts['team-domain'], aud: opts.aud, tunnel: opts.tunnel };
+      console.log(JSON.stringify(await api('POST', '/api/remote', body), null, 2));
       return undefined;
     }
     case 'pr':

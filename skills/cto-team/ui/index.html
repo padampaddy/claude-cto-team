@@ -67,7 +67,8 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .member:hover { background: var(--hover); }
 .member .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
 .member .on { font-size: 12px; color: var(--ink3); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
-.side-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--ink3); font-size: 12px; }
+.remote { margin-top: auto; }
+.side-foot { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--ink3); font-size: 12px; }
 .side-foot button { margin-left: auto; color: var(--ink3); display: flex; align-items: center; gap: 4px; }
 .side-foot button:hover { color: var(--ink); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); flex: none; display: inline-block; }
@@ -335,6 +336,27 @@ textarea:focus, input.txt:focus { border-color: var(--accent); box-shadow: 0 0 0
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 7px; z-index: 50; display: none; font-weight: 500; box-shadow: var(--pop); }
 .toast.err { background: var(--red); color: #fff; }
 
+.wiki { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.wl { max-height: calc(100vh - 150px); overflow-y: auto; }
+.wl .row { grid-template-columns: minmax(0, 1fr) auto; }
+.wl .row[aria-current=true] { background: var(--sel); }
+.snip { color: var(--ink3); font-size: 12px; }
+.doc-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line2); }
+.doc-h h2 { font-size: 15px; font-weight: 600; margin-right: auto; }
+.doc-b { padding: 16px 20px 24px; }
+.doc-b iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.doc-b img { max-width: 100%; }
+.doc-m { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 16px; border-bottom: 1px solid var(--line2); color: var(--ink3); font-size: 12px; align-items: center; }
+.kbadge { font-size: 11px; color: var(--ink2); background: var(--hover); border-radius: 4px; padding: 1px 6px; }
+.dl { font-size: 12px; }
+.sess .row { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; padding: 12px 14px; align-items: center; }
+.form select { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; height: 30px; padding: 0 6px; }
+.form input { height: 30px; }
+pre.logs { margin: 0; padding: 12px 14px; max-height: 60vh; overflow: auto; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--ink2); }
+.remote { font-size: 12px; color: var(--ink3); padding: 0 8px; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.remote a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1100px) { .wiki { grid-template-columns: minmax(0, 1fr); } .wl { max-height: none; } }
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 820px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -369,10 +391,11 @@ textarea:focus, input.txt:focus { border-color: var(--accent); box-shadow: 0 0 0
     <button class="newbtn" data-act="new"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New ticket<kbd>N</kbd></button>
     <nav class="nav" id="nav"></nav>
     <div><div class="sh">Team</div><div id="team"></div></div>
-    <div class="side-foot"><span class="dot" id="livedot"></span><span id="livet">Connecting</span><button data-act="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button></div>
+    <div class="remote" id="remote"></div>
+    <div class="side-foot" style="margin-top:0"><span class="dot" id="livedot"></span><span id="livet">Connecting</span><button data-act="settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button></div>
   </aside>
   <section class="main">
-    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
+    <header class="bar"><select id="mview" class="mobile" aria-label="View"><option value="overview">Overview</option><option value="board">Board</option><option value="prs">Pull requests</option><option value="wiki">Wiki</option><option value="sessions">PM sessions</option></select><h1 id="vtitle">Overview</h1><span class="crumb" id="vsub"></span>
       <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search tickets" aria-label="Search tickets"><kbd>/</kbd></label><button class="btn mobile" data-act="new" aria-label="New ticket">New</button>
     </header>
     <div class="scroll" data-scroll="main"><div class="content" id="page"><p class="muted">Loading…</p></div></div>
@@ -418,8 +441,10 @@ const VIEWS = [
   ['overview', 'Overview', '<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>'],
   ['board', 'Board', '<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>'],
   ['prs', 'Pull requests', '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>'],
+  ['wiki', 'Wiki', '<path d="M4 4h11l5 5v11H4z"/><path d="M8 12h8M8 16h6M8 8h4"/>'],
+  ['sessions', 'PM sessions', '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2-3 2M12 14h5"/>'],
 ];
-const S = { f: JSON.parse(localStorage.getItem('ctoteam.f') || '{}'), b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
+const S = { full: {}, docs: null, dq: '', dkind: '', doc: null, docv: null, docBody: '', decisions: null, sessions: null, slog: null, f: JSON.parse(localStorage.getItem('ctoteam.f') || '{}'), b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
 if (!VIEWS.some((v) => v[0] === S.view)) S.view = 'overview';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -566,7 +591,7 @@ function render() {
   $('#vtitle').textContent = v[1];
   $('#mview').value = S.view;
   $('#vsub').textContent = `· ${S.b.project.name}`;
-  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : overview();
+  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : S.view === 'wiki' ? wikiView() : S.view === 'sessions' ? sessionsView() : overview();
   ticketModal();
   const asks = S.b.tickets.filter((t) => !t.archived && isAsk(t)).length;
   document.title = `${asks ? `(${asks}) ` : ''}${S.b.project.name} · CTO Team`;
@@ -576,11 +601,13 @@ function render() {
 
 function sidebar() {
   $('#proj').textContent = S.b.project.name;
+  const rm = S.b.remote;
+  $('#remote').innerHTML = rm ? `<span class="dot ${rm.tunnelState === 'up' ? 'live' : rm.tunnelState === 'starting' ? 'blocked' : ''}" title="Tunnel ${esc(rm.tunnelState)}${rm.error ? `: ${esc(rm.error)}` : ''}"></span><a href="${esc(rm.url)}" target="_blank" rel="noopener">${esc(rm.hostname)}</a>${rm.protected ? '' : '<span style="color:var(--amber)">locked</span>'}` : '';
   const all = S.b.tickets.filter((t) => !t.archived);
   const asks = all.filter(isAsk).length;
   const prs = all.filter((t) => t.pr && ['open', 'draft'].includes(prState(t.pr))).length;
   const count = { overview: asks ? `<span class="ct hot">${asks}</span>` : '', board: `<span class="ct">${all.filter((t) => t.status !== 'done').length}</span>`, prs: prs ? `<span class="ct">${prs}</span>` : '' };
-  $('#nav').innerHTML = VIEWS.map(([k, l, p]) => `<button data-view="${k}" aria-current="${S.view === k}"><svg class="i" viewBox="0 0 24 24">${p}</svg>${l}${count[k]}</button>`).join('');
+  $('#nav').innerHTML = VIEWS.map(([k, l, p]) => `<button data-view="${k}" aria-current="${S.view === k}"><svg class="i" viewBox="0 0 24 24">${p}</svg>${l}${count[k] || ''}</button>`).join('');
   $('#team').innerHTML = S.b.roster.map((r) => {
     const a = S.b.agents[r.id] || { state: 'idle' };
     return `<div class="member" title="${esc(a.activity || 'Available')}">${av(r.id)}<span class="nm">${esc(r.name.replace('Senior ', ''))}</span><span class="on">${a.state === 'idle' ? '<span class="dot idle"></span>' : `${a.ticket ? `<button class="tl" data-open="${a.ticket}">${a.ticket}</button>` : ''}<span class="dot ${a.state}"></span>`}</span></div>`;
@@ -730,7 +757,8 @@ function prsView() {
 
 // ---------- ticket modal
 function ticketModal() {
-  const t = S.open && S.b.tickets.find((x) => x.id === S.open);
+  const t0 = S.open && S.b.tickets.find((x) => x.id === S.open);
+  const t = t0 && S.full[t0.id] ? { ...t0, log: S.full[t0.id].log } : t0;
   $('#ticket').classList.toggle('on', !!t);
   if (!t) { $('#tdlg').innerHTML = ''; return; }
   const j = journey(t), people = busy(t);
@@ -816,23 +844,91 @@ function filesTab(t) {
   if (!t.artifacts.length) return '<p class="muted">No deliverables yet.</p>';
   return `<div class="files">${t.artifacts.map((a, n) => {
     const k = `${t.id}:${n}`;
-    return `<div class="file"><button class="file-h" data-file="${k}" aria-expanded="${!!S.files[k]}">${CHEV}${FILE}<span>${esc(a.label)}</span><span class="fm">${esc(short(a.by))} · ${ago(a.at)}</span></button>
-      ${S.files[k] ? `<div class="file-b">${S.prev[k] || '<p class="muted">Loading…</p>'}</div>` : ''}</div>`;
+    return `<div class="file"><button class="file-h" data-file="${k}" aria-expanded="${!!S.files[k]}">${CHEV}${FILE}<span>${esc(a.label)}</span><span class="fm">${a.doc ? `${a.doc} · ` : ''}${esc(short(a.by))} · ${ago(a.at)}</span></button>
+      ${S.files[k] ? `<div class="file-b">${a.doc ? `<p style="margin-bottom:8px"><button class="tl" data-doc-open="${a.doc}">Open in the wiki</button></p>` : ''}${S.prev[k] || '<p class="muted">Loading…</p>'}</div>` : ''}</div>`;
   }).join('')}</div>`;
+}
+/** Fetch a document or deliverable and turn it into preview HTML by its content type. */
+async function previewHtml(url, label) {
+  const r = await fetch(url);
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok) { let m = await r.text(); try { m = JSON.parse(m).error; } catch {} return `<p class="muted">${esc(m)}</p>`; }
+  if (/text\/html|image\/svg/.test(type)) return `<iframe sandbox="allow-scripts" src="${url}" title="${esc(label)}"></iframe>`;
+  if (/^image\//.test(type)) return `<img src="${url}" alt="${esc(label)}">`;
+  if (/pdf|octet/.test(type)) return `<a href="${url}" target="_blank" rel="noopener">Open ${esc(label)}</a>`;
+  const txt = await r.text();
+  return /json/.test(type) || /\.(csv|log|json|txt)$/i.test(label) ? `<div class="md"><pre><code>${esc(txt)}</code></pre></div>` : `<div class="md">${md(txt)}</div>`;
 }
 async function loadFile(k) {
   const [id, n] = k.split(':'), t = S.b.tickets.find((x) => x.id === id), a = t.artifacts[n];
   if (a.kind === 'url') { S.prev[k] = `<a href="${esc(a.path)}" target="_blank" rel="noopener">${esc(a.path)}</a>`; return render(); }
-  const url = `/api/tickets/${id}/artifacts/${n}`, ext = (a.path.split('.').pop() || '').toLowerCase();
-  if (['html', 'htm', 'svg'].includes(ext)) S.prev[k] = `<iframe sandbox="allow-scripts" src="${url}" title="${esc(a.label)}"></iframe>`;
-  else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) S.prev[k] = `<img src="${url}" alt="${esc(a.label)}">`;
-  else {
-    const r = await fetch(url), txt = await r.text();
-    if (!r.ok) { let m = txt; try { m = JSON.parse(txt).error; } catch {} S.prev[k] = `<p class="muted">${esc(m)}</p>`; }
-    else S.prev[k] = ['md', 'markdown'].includes(ext) ? `<div class="md">${md(txt)}</div>` : `<div class="md"><pre><code>${esc(txt)}</code></pre></div>`;
-  }
+  S.prev[k] = await previewHtml(a.doc ? `/api/docs/${a.doc}/raw` : `/api/tickets/${id}/artifacts/${n}`, a.label);
   return render();
 }
+
+// ---------- wiki
+const KINDS = { wiki: 'Wiki page', research: 'Research', design: 'Design', mockup: 'Mockup', qa: 'QA report', runbook: 'Runbook', decision: 'Decision', report: 'Report', other: 'Other' };
+async function loadDocs() {
+  const p = new URLSearchParams(); if (S.dq) p.set('q', S.dq); if (S.dkind && S.dkind !== 'decisions') p.set('kind', S.dkind);
+  S.docs = await (await fetch(`/api/docs?${p}`)).json();
+  if (S.dkind === 'decisions') S.decisions = await (await fetch('/api/decisions')).json();
+  render();
+}
+async function openDoc(id, v) {
+  S.view = 'wiki'; localStorage.setItem('ctoteam.view', 'wiki'); S.open = null;
+  S.doc = await (await fetch(`/api/docs/${id}`)).json();
+  S.docv = v || null;
+  S.docBody = '<p class="muted">Loading…</p>';
+  if (!S.docs) loadDocs();
+  render();
+  S.docBody = await previewHtml(`/api/docs/${id}/raw${v ? `?v=${v}` : ''}`, `${S.doc.title}${S.doc.ext}`);
+  render();
+}
+function wikiView() {
+  if (!S.docs) { loadDocs(); return '<p class="muted">Loading…</p>'; }
+  const kinds = [['', 'All documents'], ...Object.entries(KINDS), ['decisions', 'Decision log']];
+  const list = S.dkind === 'decisions'
+    ? (S.decisions || []).map((d) => `<div class="row" data-open="${d.ticket}" tabindex="0" role="button"><span class="tt"><span class="t1" style="white-space:normal">${esc(trunc(d.message.replace(/^decision:\s*/i, ''), 220))}</span><span class="t2">${d.ticket} · ${esc(d.title)}</span></span><span class="rt">${ago(d.at)}</span></div>`).join('')
+    : S.docs.map((d) => `<div class="row" data-doc-open="${d.id}" tabindex="0" role="button" aria-current="${S.doc?.id === d.id}"><span class="tt"><span class="t1">${esc(d.title)}</span><span class="t2">${d.snippet ? `<span class="snip">${esc(d.snippet)}</span>` : `${d.id} · ${KINDS[d.kind] || d.kind}${d.ticket ? ` · ${d.ticket}` : ''}${d.version > 1 ? ` · v${d.version}` : ''}`}</span></span><span class="rt">${ago(d.updated_at)}</span></div>`).join('');
+  const d = S.doc;
+  const pane = d ? `<section class="pnl">
+    <div class="doc-h"><h2>${esc(d.title)}</h2><span class="kbadge">${KINDS[d.kind] || d.kind}</span>${d.status !== 'current' ? `<span class="tag rev">${esc(d.status)}</span>` : ''}
+      ${d.versions.length > 1 ? `<select data-docv aria-label="Version" class="btn">${d.versions.map((v) => `<option value="${v.version}" ${(S.docv || d.version) === v.version ? 'selected' : ''}>Version ${v.version} · ${ago(v.at)}${v.note ? ` · ${esc(trunc(v.note, 30))}` : ''}</option>`).join('')}</select>` : ''}
+      <a class="btn" href="/api/docs/${d.id}/raw${S.docv ? `?v=${S.docv}` : ''}" target="_blank" rel="noopener">Raw</a></div>
+    <div class="doc-m"><span>${d.id}</span><span>by ${esc(short(d.updated_by))} · ${ago(d.updated_at)}</span>
+      ${d.ticket ? `<span>ticket <button class="tl" data-open="${d.ticket}">${d.ticket}</button></span>` : ''}
+      ${d.links.filter((x) => x !== d.ticket).length ? `<span>links to ${d.links.filter((x) => x !== d.ticket).map((x) => (x.startsWith('D-') ? `<button class="tl" data-doc-open="${x}">${x}</button>` : `<button class="tl" data-open="${x}">${x}</button>`)).join(' ')}</span>` : ''}
+      ${d.backlinks.length ? `<span>linked from ${d.backlinks.map((x) => `<button class="tl" data-doc-open="${x}">${x}</button>`).join(' ')}</span>` : ''}</div>
+    <div class="doc-b">${S.docBody}</div></section>`
+    : `<section class="pnl" style="padding:22px"><h2 style="font-size:15px;font-weight:600">Wiki</h2><p class="muted" style="margin-top:6px">Every research note, design, mockup, QA report and runbook the team writes lands here, versioned and searchable. Pick one on the left, or search. The team links pages with [[Page title]] and ticket ids.</p></section>`;
+  return `<div class="fbar"><label class="search" style="margin:0;width:300px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input data-keep="dq" id="dq" type="search" placeholder="Search all documents" value="${esc(S.dq)}"></label>
+    <select data-dkind aria-label="Kind" class="${S.dkind ? 'on' : ''}">${kinds.map(([k, l]) => `<option value="${k}" ${S.dkind === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="cnt">${S.dkind === 'decisions' ? (S.decisions || []).length : S.docs.length} shown</span></div>
+    <div class="wiki"><section class="pnl wl" data-scroll="wl"><div class="list">${list || '<p class="empty">Nothing here yet.</p>'}</div></section><div>${pane}</div></div>`;
+}
+
+// ---------- PM sessions
+async function loadSessions() {
+  const r = await fetch('/api/sessions');
+  S.sessions = r.ok ? await r.json() : { error: (await r.json().catch(() => ({}))).error || 'Could not list sessions' };
+  render();
+}
+function sessionsView() {
+  if (!S.sessions) { loadSessions(); return '<p class="muted">Loading…</p>'; }
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const ss = Array.isArray(S.sessions) ? S.sessions : [];
+  const busyPm = ss.filter((x) => x.pm && x.status === 'busy').length;
+  return `<section class="pnl"><div class="pnl-h"><h2>Start a PM session</h2><span class="r">Runs Claude Code in the background in ${esc(S.b.project.root || 'the project')}</span></div>
+    <div class="form"><input class="txt" data-keep="sx" id="s-ins" placeholder="Optional focus, e.g. Only work on T-12 and T-13"><select id="s-model" aria-label="Model"><option value="opus">Opus</option><option value="sonnet">Sonnet</option></select>
+      <select id="s-mode" aria-label="Permissions"><option value="auto">Auto permissions</option><option value="acceptEdits">Accept edits, ask for the rest</option><option value="manual">Ask for everything</option></select>
+      <button class="btn pri" data-act="startpm">Start</button></div>
+    ${busyPm ? `<p class="banner" style="margin:0 14px 12px;color:var(--amber)">${busyPm} PM session${busyPm === 1 ? ' is' : 's are'} already working on this board. Give a new one a focus so they don't pick the same tickets.</p>` : ''}</section>
+    <section class="pnl sec sess"><div class="pnl-h"><h2>Sessions in this project</h2><span class="sub">${ss.length}</span><span class="r"><button class="more-t" data-act="refreshs">Refresh</button></span></div>
+      <div class="list">${S.sessions.error ? `<p class="empty">${esc(S.sessions.error)}</p>` : ss.map((x) => `<div class="row"><span class="dot ${x.status === 'busy' ? 'working' : 'idle'}" title="${esc(x.status)}"></span>
+        <span class="tt"><span class="t1">${esc(x.name || x.id)}</span><span class="t2">${x.kind} · ${x.status} · started ${ago(x.startedAt)} ago${x.pm ? ' · PM' : ''}</span></span>
+        <span class="rt"><button class="btn" data-slogs="${x.id}">Output</button>${local ? `<button class="btn" data-sopen="${x.id}">Open terminal</button>` : ''}${x.kind === 'background' || x.pm ? `<button class="btn" data-sstop="${x.id}">Stop</button>` : ''}</span></div>`).join('') || '<p class="empty">No Claude sessions are running in this project.</p>'}</div></section>
+    ${S.slog ? `<section class="pnl sec"><div class="pnl-h"><h2>Output</h2><span class="sub">${esc(S.slog.id)}</span><span class="r"><button class="more-t" data-slogs="${S.slog.id}">Refresh</button><button class="more-t" data-act="closelog">Close</button></span></div><pre class="logs" data-scroll="slog">${esc(S.slog.text)}</pre></section>` : ''}`;
+}
+
 function activityTab(t) {
   const label = { decision: 'decision', result: 'result', blocker: 'blocked', escalation: 'asked you', answer: 'you answered', artifact: 'attached', pr: 'pull request', comment: 'note' };
   let day = '';
@@ -843,7 +939,10 @@ function activityTab(t) {
 }
 
 // ---------- actions
-function openT(id) { if (S.open !== id) { S.open = id; S.tab = 'overview'; } render(); }
+function openT(id) { if (S.open !== id) { S.open = id; S.tab = 'overview'; loadFull(id); } render(); }
+async function loadFull(id) {
+  try { const r = await fetch(`/api/tickets/${id}`); if (r.ok) { S.full[id] = await r.json(); if (S.open === id) render(); } } catch { /* the board copy is enough */ }
+}
 function closeT() { S.open = null; render(); }
 async function answer(id) {
   const t = S.b.tickets.find((x) => x.id === id), k = S.choice[id];
@@ -865,9 +964,13 @@ document.addEventListener('click', async (ev) => {
   if (ev.target.closest('a[href]')) return;
   if (ev.target.id === 'ticket') return closeT();
   if (ev.target.classList.contains('ov')) { ev.target.classList.remove('on'); return; }
-  const el = ev.target.closest('[data-open],[data-act],[data-view],[data-choose],[data-answer],[data-review],[data-doc],[data-tab],[data-file],[data-close],[data-all],[data-more],[data-type],[data-prio],[data-wip]');
+  const el = ev.target.closest('[data-doc-open],[data-slogs],[data-sopen],[data-sstop],[data-open],[data-act],[data-view],[data-choose],[data-answer],[data-review],[data-doc],[data-tab],[data-file],[data-close],[data-all],[data-more],[data-type],[data-prio],[data-wip]');
   if (!el) return;
   const d = el.dataset;
+  if (d.docOpen) return openDoc(d.docOpen);
+  if (d.slogs) { S.slog = { id: d.slogs, text: 'Loading…' }; render(); const r = await fetch(`/api/sessions/${d.slogs}/logs`); const j = await r.json(); S.slog = { id: d.slogs, text: j.text || j.error || '' }; return render(); }
+  if (d.sopen) { await api('POST', `/api/sessions/${d.sopen}/open`, { actor: 'cto' }); return toast('Opened in a terminal on this computer'); }
+  if (d.sstop) { await api('POST', `/api/sessions/${d.sstop}/stop`, { actor: 'cto' }); toast('Session stopped'); return loadSessions(); }
   if (d.view) { S.view = d.view; localStorage.setItem('ctoteam.view', S.view); return render(); }
   if (d.close) return $(`#${d.close}`).classList.remove('on');
   if (d.all) { S.all[d.all] = true; return render(); }
@@ -886,6 +989,16 @@ document.addEventListener('click', async (ev) => {
   if (a === 'new') return openNew();
   if (a === 'settings') { S.wip = S.b.settings.wipLimit; $('#s-pr').checked = S.b.settings.openPRs !== false; segs(); return $('#m-set').classList.add('on'); }
   if (a === 'close') return closeT();
+  if (a === 'startpm') {
+    el.disabled = true; el.textContent = 'Starting…';
+    try {
+      const r = await api('POST', '/api/sessions', { actor: 'cto', instruction: $('#s-ins').value, model: $('#s-model').value, mode: $('#s-mode').value });
+      $('#s-ins').value = ''; toast(`PM session started${r.id ? ` (${r.id.slice(0, 8)})` : ''}`);
+    } finally { el.disabled = false; el.textContent = 'Start'; }
+    return setTimeout(loadSessions, 1500);
+  }
+  if (a === 'refreshs') return loadSessions();
+  if (a === 'closelog') { S.slog = null; return render(); }
   if (a === 'clearf') { S.f = {}; localStorage.removeItem('ctoteam.f'); return render(); }
   if (a === 'note') { const ta = $(`[data-keep="note-${S.open}"]`), m = ta.value.trim(); if (!m) return toast('Write a note first', true); await api('POST', `/api/tickets/${S.open}/log`, { actor: 'cto', message: m, kind: 'comment' }); ta.value = ''; return toast('Note sent to the PM'); }
   if (a === 'reopen') return api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', status: 'backlog', note: 'Reopened by the CTO' });
@@ -893,8 +1006,9 @@ document.addEventListener('click', async (ev) => {
   if (a === 'archive') { const t = S.b.tickets.find((x) => x.id === S.open); await api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) closeT(); }
   return undefined;
 });
-document.addEventListener('change', (ev) => { if (ev.target.dataset.f !== undefined) { S.f[ev.target.dataset.f] = ev.target.value; localStorage.setItem('ctoteam.f', JSON.stringify(S.f)); render(); return; } if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
+document.addEventListener('change', (ev) => { if (ev.target.dataset.dkind !== undefined) { S.dkind = ev.target.value; S.doc = null; loadDocs(); return; } if (ev.target.dataset.docv !== undefined) { openDoc(S.doc.id, Number(ev.target.value)); return; } if (ev.target.dataset.f !== undefined) { S.f[ev.target.dataset.f] = ev.target.value; localStorage.setItem('ctoteam.f', JSON.stringify(S.f)); render(); return; } if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; render(); });
+let dqT; document.addEventListener('input', (e) => { if (e.target.id === 'dq') { S.dq = e.target.value; clearTimeout(dqT); dqT = setTimeout(loadDocs, 250); } });
 $('#mview').addEventListener('change', (e) => { S.view = e.target.value; localStorage.setItem('ctoteam.view', S.view); render(); });
 $('#s-go').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: S.wip, openPRs: $('#s-pr').checked }); $('#m-set').classList.remove('on'); toast('Settings saved'); };
 $('#n-go').onclick = createTicket;
@@ -923,7 +1037,18 @@ document.addEventListener('keydown', (e) => {
 });
 function connect() {
   const es = new EventSource('/api/stream');
-  es.addEventListener('board', (e) => { S.b = JSON.parse(e.data); render(); $('#livedot').className = 'dot live'; $('#livet').textContent = 'Live'; });
+  es.addEventListener('board', (e) => { S.b = JSON.parse(e.data); if (S.open) loadFull(S.open); render(); $('#livedot').className = 'dot live'; $('#livet').textContent = 'Live'; });
+  es.addEventListener('patch', (e) => {
+    if (!S.b) return;
+    const p = JSON.parse(e.data);
+    for (const t of p.tickets) { const i = S.b.tickets.findIndex((x) => x.id === t.id); if (i >= 0) S.b.tickets[i] = t; else S.b.tickets.push(t); }
+    S.b.events = [...S.b.events, ...p.events].slice(-150);
+    Object.assign(S.b, { agents: p.agents, settings: p.settings, seq: p.seq, nextId: p.nextId, remote: p.remote });
+    if (S.open && p.tickets.some((t) => t.id === S.open)) loadFull(S.open);
+    if (p.events.some((x) => /^doc\./.test(x.type)) && S.view === 'wiki') loadDocs();
+    if (p.events.some((x) => /^session\./.test(x.type)) && S.view === 'sessions') loadSessions();
+    render();
+  });
   es.onerror = () => { $('#livedot').className = 'dot'; $('#livet').textContent = 'Reconnecting'; };
 }
 connect();

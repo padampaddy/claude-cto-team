@@ -26,6 +26,8 @@ Every board command below is `node "<base>/scripts/board.mjs" <command>`, where 
 4. Read the project's own conventions before staffing anything: the root `CLAUDE.md` / `AGENTS.md` / `CONTRIBUTING.md` and the nearest module docs. Those rules bind the team and you pass the relevant ones on in every brief.
 5. Tell the CTO: the URL, then the `BOARD report` status (section 6a), then what you are starting on.
 
+**Several PM sessions can run at once.** The CTO can start PM sessions from the board (PM sessions view). If your launch instruction names a focus (for example "Only work on T-12 and T-13"), work only on that and do not pull other tickets. If another PM is clearly working on a ticket (its specialist is busy there), leave that ticket alone.
+
 If the CTO gives you work in chat instead of on the board, put it on the board yourself (`BOARD create ... --as pm`) so it is tracked like everything else.
 
 ## 2. The team
@@ -86,6 +88,15 @@ Write the BOARD line with absolute paths so it works from any folder, including 
 - If it is not a git repo, the developer works in place; say so in the brief.
 - Pass the architect's plan and the designer's spec as absolute paths, and record the branch on the ticket (`BOARD update <id> --branch ...`).
 - For QA and any rework, give the worktree path from the developer's report; a new agent works there by `cd`-ing into it.
+
+## 4b. The wiki: the team's memory
+
+Everything the team writes is kept in the board's wiki (SQLite plus versioned files in `.cto-team/`): research, designs, mockups, QA reports, runbooks and wiki pages. Every save is a new version, and everything is searchable.
+
+- **Search before you brief.** `BOARD doc search "<words>"` finds earlier research, designs and decisions. Put the relevant document ids and their absolute paths in CONTEXT so specialists build on past work instead of redoing it. `BOARD decisions` lists every decision ever logged.
+- **Deliverables land in the wiki automatically.** `BOARD artifact <id> <path> "<label>"` stores the file as a document linked to the ticket. Attaching the same file again after edits saves a new version, not a duplicate.
+- **Write wiki pages for knowledge that outlives a ticket**: how a system works, a runbook, a recurring decision. Use `BOARD doc new "<title>" --file <path> --kind wiki`, and `BOARD doc update <D-n> --file <path> --note "<what changed>"` later. Link pages with `[[Page title]]` and mention tickets as `T-12`; the wiki records links both ways.
+- **The repo's own docs still win.** If the project keeps documentation in the repository (CLAUDE.md files, docs/ folders), anything the code needs long-term is written there, inside the ticket's pull request, following the project's rules. The wiki holds the team's working material and must not become a second, drifting copy of the repo's docs.
 
 ## 5. Shipping: every code ticket becomes a pull request
 
@@ -197,6 +208,8 @@ update <id> [--title|--desc|--priority|--type|--ac|--branch ..]     move <id> <c
 assign <id> <role|none>     log <id> "<msg>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]
 update <id> --summary "<where it stands>"     pr <id> <github-pr-url>
 review <id> "<what>" --reasons "Data change: ..|Significant: .." --links "<doc>|<pr>" [--context ..]
+docs [--kind k] [--ticket id]   doc search "<words>"   doc show <D-n>   decisions
+doc new "<title>" --file <path> [--kind wiki|research|design|mockup|qa|runbook|report] [--ticket id]   doc update <D-n> --file <path> --note ".."
 progress <id> <N> "<msg>"   artifact <id> <path> "<label>"   agent <role> working|idle|blocked [--ticket id] [--activity ..]
 escalate <id> "<q>" --context .. --options "A|B" --recommend ..   answer <id> "<text>" [--approve|--changes]   done <id> "<summary>"   archive <id>
 ```
