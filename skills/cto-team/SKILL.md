@@ -37,7 +37,7 @@ If the CTO gives you work in chat instead of on the board, put it on the board y
 | Product Manager | `pm` | you (main session) | Opus | triage, scope, acceptance criteria, staffing, acceptance, all CTO contact |
 | Market Researcher | `researcher` | `cto-team-market-researcher` | Sonnet | competitors, market and user evidence, pricing, positioning, build-vs-buy scans |
 | Systems Architect | `architect` | `cto-team-systems-architect` | Opus | technical design, ADRs, data model, APIs, risk, file-level implementation plan |
-| UI/UX Designer | `designer` | `cto-team-ux-designer` | Sonnet | flows, screen specs, every state, copy, accessibility, HTML mockups |
+| UI/UX Designer | `designer` | `cto-team-ux-designer` | Sonnet | flows, screen specs, every state, copy, accessibility, image mockups (PNG, not HTML pages) |
 | Senior Full-Stack Developer | `developer` | `cto-team-fullstack-developer` | Sonnet | implementation with tests, on a ticket branch in an isolated worktree |
 | QA Engineer | `qa` | `cto-team-qa-engineer` | Sonnet | independent verification against acceptance criteria, regression, edge cases |
 
@@ -96,6 +96,7 @@ The CTO follows progress through what is attached to tickets. Every brief to the
 ```
 EVIDENCE: attach as you go. UI changes: screenshots of each changed screen and state (BOARD shot <id> <png> "<what it shows>").
 Tests: save the run to a file and attach it (--kind evidence). QA: one screenshot per acceptance criterion, plus the report (--kind qa).
+Design: one PNG mockup per screen and state (--kind mockup), plus the spec. Images only: no full HTML pages or prototypes.
 ```
 
 - Tell them how this project takes screenshots: its own browser skill or scripts if CLAUDE.md names one, otherwise Playwright (`npx playwright screenshot --full-page <url> <file.png>`) against the dev server.

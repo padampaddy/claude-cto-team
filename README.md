@@ -7,7 +7,7 @@ You are the **CTO**. You add tickets to a live local kanban board, and an autono
 | **Product Manager** (the orchestrator) | Opus | Triage, scope, acceptance criteria, staffing, acceptance. The only one who talks to you. |
 | **Market Researcher** | Sonnet | Competitors, market sizing, user and demand evidence, pricing, build-vs-buy. Sourced. |
 | **Systems Architect** | Opus | Design docs and ADRs grounded in your codebase, failure modes, file-level test-first plans. |
-| **UI/UX Designer** | Sonnet | Flows, every screen state, real copy, WCAG 2.2 AA, self-contained HTML mockups. |
+| **UI/UX Designer** | Sonnet | Flows, every screen state, real copy, WCAG 2.2 AA, mockups as images (PNG per screen and state). |
 | **Senior Full-Stack Developer** | Sonnet | Test-first implementation on a ticket branch in an isolated git worktree. |
 | **QA Engineer** | Sonnet | Independent verification against acceptance criteria, with evidence, plus regression tests. |
 
