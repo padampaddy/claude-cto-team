@@ -222,6 +222,7 @@ update <id> [--title|--desc|--priority|--type|--ac|--branch ..]     move <id> <c
 assign <id> <role|none>     log <id> "<msg>" [--progress N] [--kind note|progress|decision|handoff|result|blocker]
 update <id> --summary "<where it stands>"     pr <id> <github-pr-url>
 review <id> "<what>" --reasons "Data change: ..|Significant: .." --links "<doc>|<pr>" [--context ..]
+search "<words>" [--status done] [--page N]   (ls shows live work only; search finds every ticket, finished and archived too)
 docs [--kind k] [--ticket id]   doc search "<words>"   doc show <D-n>   decisions
 doc new "<title>" --file <path> [--kind wiki|research|design|mockup|qa|runbook|report] [--ticket id]   doc update <D-n> --file <path> --note ".."
 done <id> "<summary>" [--waive "<why>"]   (code tickets wait in Shipping until CI passes)

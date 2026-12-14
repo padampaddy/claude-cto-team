@@ -53,6 +53,8 @@ Writing
   shot <id> <image.png> "<what it shows>"   attach a screenshot as evidence (shown on the card and ticket)
   artifact <id> <path> "<label>" [--kind screenshot|evidence|qa|design|mockup|research|report] [--caption ".."]
                                            attach a deliverable; test/CI output saved as .txt or .log is evidence
+  search "<words>" [--status done] [--type bug] [--assignee developer] [--archived] [--page N]
+                                           search every ticket, including finished and archived ones not shown by ls
   pr <id> <github-pr-url>                  attach the ticket's pull request; the board tracks its state and checks
   answer <id> "<answer>" [--approve|--changes]   record a CTO answer given in chat (as cto)
   done <id> "<summary>" [--waive "<why>"]
@@ -332,6 +334,15 @@ async function run() {
     case 'inbox': return inbox();
     case 'report': return report();
     case 'wait': return wait();
+    case 'search': case 'find': {
+      const p = new URLSearchParams({ limit: opts.limit || 20, offset: ((Number(opts.page) || 1) - 1) * (Number(opts.limit) || 20), archived: opts.archived ? 'all' : '' });
+      if (pos[0]) p.set('q', pos[0]);
+      for (const k of ['status', 'type', 'priority', 'assignee']) if (typeof opts[k] === 'string') p.set(k, opts[k]);
+      const r = await api('GET', `/api/tickets?${p}`);
+      for (const t of r.items) console.log(`  ${t.id.padEnd(7)}${colName(t.status).padEnd(12)}${t.priority}  ${t.title.slice(0, 80)}${t.pr ? `  PR #${t.pr.number}` : ''}`);
+      console.log(`${r.total} match${r.total === 1 ? '' : 'es'}${r.total > r.items.length ? `; showing ${r.offset + 1}-${r.offset + r.items.length} (--page N for more)` : ''}`);
+      return undefined;
+    }
     case 'create': {
       const t = await api('POST', '/api/tickets', {
         actor: ACTOR, title: need(pos[0], 'title'), description: opts.desc, type: opts.type, priority: opts.priority,

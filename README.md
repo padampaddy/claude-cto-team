@@ -35,6 +35,8 @@ Ticket text stays short because the server enforces it: titles 80 characters, su
 
 ### Storage
 
+The board is built to keep growing. Only active tickets, tickets finished in the last 7 days and tickets with an open pull request are kept in memory and sent to the page; everything else is read from the database a page at a time. The **All tickets** view searches and pages every ticket (50 per page, with status, type, person, priority, PR and archived filters); the Done column shows the latest 20 and links to the rest; Pull requests, Assets, the activity feed and the wiki all page from the server. Tested with 10,000 tickets and 20,000 assets: the page loads 131 tickets, and each page of results comes back in about 0.1 s.
+
 Each project keeps its board in `<project>/.cto-team/board.db`, a SQLite database (Node's built-in `node:sqlite`, Node 22.13 or newer; still no dependencies). Changes write single rows, the page receives only what changed, and the full history of every ticket is kept. Document bytes live as content-addressed files in `.cto-team/blobs/`. A `board.json` from older versions is imported automatically on first start.
 
 ### Remote access (Cloudflare Tunnel + Access)

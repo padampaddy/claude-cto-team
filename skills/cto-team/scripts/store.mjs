@@ -44,10 +44,29 @@ CREATE TABLE IF NOT EXISTS doc_versions (
 );
 CREATE TABLE IF NOT EXISTS doc_links (src TEXT NOT NULL, dst TEXT NOT NULL, PRIMARY KEY (src, dst));
 CREATE INDEX IF NOT EXISTS doc_links_dst ON doc_links (dst);
+CREATE INDEX IF NOT EXISTS tickets_updated ON tickets (archived, updated_at);
+CREATE TABLE IF NOT EXISTS artifacts (
+  ticket TEXT NOT NULL, idx INTEGER NOT NULL, at TEXT NOT NULL, akind TEXT NOT NULL, label TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '',
+  doc TEXT, ext TEXT, by TEXT, data TEXT NOT NULL, PRIMARY KEY (ticket, idx)
+);
+CREATE INDEX IF NOT EXISTS artifacts_at ON artifacts (at DESC);
+CREATE INDEX IF NOT EXISTS artifacts_kind ON artifacts (akind, at DESC);
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5 (doc UNINDEXED, title, body, tokenize = 'porter unicode61');
 `;
 
 export const DOC_KINDS = ['wiki', 'research', 'design', 'mockup', 'screenshot', 'evidence', 'qa', 'runbook', 'decision', 'report', 'other'];
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+/** The asset groups the page filters by. */
+export function akindOf(a) {
+  if (a.kind === 'url') return 'url';
+  const ext = a.ext || a.path || '';
+  if (a.cat === 'mockup' || a.cat === 'design') return 'design';
+  if (IMAGE_EXT.test(ext)) return 'screenshot';
+  if (['evidence', 'qa', 'research', 'screenshot'].includes(a.cat)) return a.cat;
+  if (/\bqa\b/i.test(a.label || '')) return 'qa';
+  if (/test/i.test(a.label || '')) return 'evidence';
+  return 'report';
+}
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.html', '.htm', '.svg', '.json', '.csv', '.log']);
 const MAX_DOC_BYTES = 8 * 1024 * 1024;
 
@@ -79,18 +98,21 @@ export function openStore(dataDir) {
   function ticketData(t) { const { log, ...rest } = t; return JSON.stringify(rest); }
 
   /** Load the board. Live tickets keep their recent log in memory; the full log stays in the database. */
-  function loadBoard(logLimit) {
+  const recentLog = (id, n) => q('SELECT at, actor, kind, message FROM (SELECT * FROM ticket_log WHERE ticket = ? ORDER BY id DESC LIMIT ?) ORDER BY id').all(id, n).map((l) => ({ ...l }));
+  /** Hot tickets stay in memory: everything not done, done ones changed since `since`, and any with an open pull request. */
+  const HOT = "archived = 0 AND (status != 'done' OR updated_at >= ? OR json_extract(data, '$.pr.state') = 'OPEN')";
+  function hydrate(r, logLimit) {
+    const t = JSON.parse(r.data);
+    t.log = recentLog(t.id, logLimit);
+    for (const l of t.log) saved.add(l);
+    ticketCache.set(t.id, r.data);
+    return t;
+  }
+  function loadBoard(logLimit, since) {
     const b = meta('board', null);
     if (!b) return null;
-    const recent = q('SELECT at, actor, kind, message FROM (SELECT * FROM ticket_log WHERE ticket = ? ORDER BY id DESC LIMIT ?) ORDER BY id');
-    b.tickets = q('SELECT id, archived, data FROM tickets ORDER BY num').all().map((r) => {
-      const t = JSON.parse(r.data);
-      t.log = recent.all(t.id, r.archived ? 20 : logLimit).map((l) => ({ ...l }));
-      for (const l of t.log) saved.add(l);
-      ticketCache.set(t.id, r.data);
-      return t;
-    });
-    b.events = q('SELECT data FROM (SELECT * FROM events ORDER BY seq DESC LIMIT 500) ORDER BY seq').all().map((r) => JSON.parse(r.data));
+    b.tickets = q(`SELECT id, data FROM tickets WHERE ${HOT} ORDER BY num`).all(since).map((r) => hydrate(r, logLimit));
+    b.events = q('SELECT data FROM (SELECT * FROM events ORDER BY seq DESC LIMIT 300) ORDER BY seq').all().map((r) => JSON.parse(r.data));
     savedSeq = b.seq || 0;
     return b;
   }
@@ -107,6 +129,7 @@ export function openStore(dataDir) {
           st.upTicket.run(t.id, Number(t.id.slice(2)) || 0, t.status, t.priority, t.type, t.assignee, t.archived ? 1 : 0, t.updatedAt, data);
           ticketCache.set(t.id, data);
           changed.add(t.id);
+          syncArtifacts(t);
         }
         let i = t.log.length - 1;
         while (i >= 0 && !saved.has(t.log[i])) i--;
@@ -125,6 +148,101 @@ export function openStore(dataDir) {
     });
     return changed;
   }
+
+function syncArtifacts(t) {
+    q('DELETE FROM artifacts WHERE ticket = ?').run(t.id);
+    const ins = q('INSERT INTO artifacts (ticket, idx, at, akind, label, caption, doc, ext, by, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    (t.artifacts || []).forEach((a, i) => ins.run(t.id, i, a.at || t.updatedAt, akindOf(a), a.label || '', a.caption || '', a.doc || null, a.ext || null, a.by || null, JSON.stringify(a)));
+  }
+  // Boards from before 1.9 have no artifacts table rows: fill it once from the tickets.
+  if (q('SELECT count(*) AS n FROM artifacts').get().n === 0) {
+    tx(() => { for (const r of q('SELECT data FROM tickets').all()) syncArtifacts(JSON.parse(r.data)); });
+  }
+
+  /** A ticket that is not in memory, read straight from the database (with its recent log). */
+  function readTicket(id, logLimit = 400) {
+    const r = q('SELECT data FROM tickets WHERE lower(id) = lower(?)').get(String(id));
+    if (!r) return null;
+    const t = JSON.parse(r.data);
+    t.log = recentLog(t.id, logLimit);
+    return t;
+  }
+  /** Bring a cold ticket into memory so it can be changed. */
+  function loadTicket(id, logLimit) {
+    const r = q('SELECT id, data FROM tickets WHERE lower(id) = lower(?)').get(String(id));
+    return r ? hydrate(r, logLimit) : null;
+  }
+  const isHot = (id, since) => !!q(`SELECT 1 FROM tickets WHERE id = ? AND ${HOT}`).get(id, since);
+  const like = (s) => `%${String(s).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+  /** Paged ticket search for the Tickets list, the Done column and the PR view. */
+  function queryTickets({ status, archived, q: search, type, assignee, priority, pr, sort, limit = 50, offset = 0, logLines = 6 } = {}) {
+    const where = [], args = [];
+    if (archived === 'only') where.push('archived = 1'); else if (archived !== 'all') where.push('archived = 0');
+    if (status) { const list = String(status).split(','); where.push(`status IN (${list.map(() => '?').join(',')})`); args.push(...list); }
+    if (type) { where.push('type = ?'); args.push(type); }
+    if (priority) { where.push('priority = ?'); args.push(priority); }
+    if (assignee) { where.push('assignee = ?'); args.push(assignee); }
+    if (pr === 'yes') where.push("json_extract(data, '$.pr') IS NOT NULL");
+    if (pr === 'open') where.push("json_extract(data, '$.pr.state') = 'OPEN'");
+    if (pr === 'no') where.push("json_extract(data, '$.pr') IS NULL AND json_extract(data, '$.branch') IS NOT NULL");
+    if (search) {
+      for (const w of String(search).trim().split(/\s+/).slice(0, 6)) {
+        where.push("(id LIKE ? ESCAPE '\\' OR json_extract(data, '$.title') LIKE ? ESCAPE '\\' OR json_extract(data, '$.summary') LIKE ? ESCAPE '\\' OR json_extract(data, '$.description') LIKE ? ESCAPE '\\')");
+        args.push(like(w), like(w), like(w), like(w));
+      }
+    }
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const order = sort === 'priority' ? 'priority, updated_at DESC' : sort === 'id' ? 'num DESC' : 'updated_at DESC';
+    const total = q(`SELECT count(*) AS n FROM tickets ${w}`).get(...args).n;
+    const rows = q(`SELECT data FROM tickets ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, Math.min(200, Number(limit) || 50), Math.max(0, Number(offset) || 0));
+    const items = rows.map((r) => { const t = JSON.parse(r.data); t.log = recentLog(t.id, logLines); if (t.description?.length > 400) t.description = `${t.description.slice(0, 400)}…`; return t; });
+    return { items, total, offset: Number(offset) || 0, limit: Number(limit) || 50 };
+  }
+  const statusCounts = () => {
+    const out = { archived: q('SELECT count(*) AS n FROM tickets WHERE archived = 1').get().n };
+    for (const r of q('SELECT status, count(*) AS n FROM tickets WHERE archived = 0 GROUP BY status').all()) out[r.status] = r.n;
+    return out;
+  };
+
+  /** Paged assets across every ticket, newest first, with the tickets each document links to. */
+  function queryAssets({ kind, q: search, ticket, limit = 48, offset = 0 } = {}) {
+    const where = ['t.archived = 0'], args = [];
+    if (kind) { where.push('a.akind = ?'); args.push(kind); }
+    if (ticket) { where.push('a.ticket = ?'); args.push(ticket); }
+    if (search) {
+      for (const w of String(search).trim().split(/\s+/).slice(0, 6)) {
+        where.push("(a.label LIKE ? ESCAPE '\\' OR a.caption LIKE ? ESCAPE '\\' OR a.ticket LIKE ? ESCAPE '\\' OR a.doc LIKE ? ESCAPE '\\' OR json_extract(t.data, '$.title') LIKE ? ESCAPE '\\')");
+        args.push(like(w), like(w), like(w), like(w), like(w));
+      }
+    }
+    const w = `FROM artifacts a JOIN tickets t ON t.id = a.ticket WHERE ${where.join(' AND ')}`;
+    const total = q(`SELECT count(*) AS n ${w}`).get(...args).n;
+    const rows = q(`SELECT a.ticket, a.idx, a.akind, a.data, json_extract(t.data, '$.title') AS title, t.status ${w} ORDER BY a.at DESC, a.ticket, a.idx LIMIT ? OFFSET ?`)
+      .all(...args, Math.min(200, Number(limit) || 48), Math.max(0, Number(offset) || 0));
+    const linksOf = q("SELECT dst FROM doc_links WHERE src = ? AND dst LIKE 'T-%'");
+    const items = rows.map((r) => {
+      const a = JSON.parse(r.data);
+      return { ...a, ticket: r.ticket, index: r.idx, akind: r.akind, ticketTitle: r.title, ticketStatus: r.status,
+        linked: a.doc ? linksOf.all(a.doc).map((x) => x.dst).filter((x) => x !== r.ticket) : [],
+        url: a.kind === 'url' ? a.path : a.doc ? `/api/docs/${a.doc}/raw` : `/api/tickets/${r.ticket}/artifacts/${r.idx}` };
+    });
+    const counts = { all: q('SELECT count(*) AS n FROM artifacts a JOIN tickets t ON t.id = a.ticket WHERE t.archived = 0').get().n };
+    for (const r of q('SELECT akind, count(*) AS n FROM artifacts a JOIN tickets t ON t.id = a.ticket WHERE t.archived = 0 GROUP BY akind').all()) counts[r.akind] = r.n;
+    return { items, total, offset: Number(offset) || 0, counts };
+  }
+
+  /** Tickets whose text or log mention this id (word-exact), for related tickets. */
+  function mentioning(id, limit = 50) {
+    const re = new RegExp(`\\b${id}\\b`);
+    const ids = new Set();
+    for (const r of q("SELECT id, data FROM tickets WHERE data LIKE ? AND id != ?").all(like(id), id)) if (re.test(r.data)) ids.add(r.id);
+    for (const r of q('SELECT ticket, message FROM ticket_log WHERE message LIKE ? AND ticket != ? ORDER BY id DESC LIMIT 5000').all(like(id), id)) if (re.test(r.message)) ids.add(r.ticket);
+    return [...ids].slice(0, limit);
+  }
+  const briefOf = (id) => { const r = q('SELECT id, status, archived, data FROM tickets WHERE id = ?').get(id); if (!r) return null; const d = JSON.parse(r.data); return { id: r.id, title: d.title, status: r.status, archived: !!r.archived, parent: d.parent || null, branch: d.branch || null, pr: d.pr?.url || null }; };
+  const childrenOf = (id) => q("SELECT id FROM tickets WHERE json_extract(data, '$.parent') = ?").all(id).map((r) => r.id);
+  const sharing = (field, value, id) => q(`SELECT id FROM tickets WHERE json_extract(data, ?) = ? AND id != ? LIMIT 20`).all(field, value, id).map((r) => r.id);
 
   const fullLog = (id) => q('SELECT at, actor, kind, message FROM ticket_log WHERE ticket = ? ORDER BY id').all(id).map((l) => ({ ...l }));
   const inboxSince = (since, limit = 200) => q('SELECT data FROM events WHERE inbox = 1 AND seq > ? ORDER BY seq LIMIT ?').all(since, limit).map((r) => JSON.parse(r.data));
@@ -218,16 +336,17 @@ export function openStore(dataDir) {
   function allLinks() {
     return q('SELECT l.src, l.dst, d.ticket AS srcTicket FROM doc_links l JOIN docs d ON d.id = l.src').all().map((r) => ({ ...r }));
   }
-  function listDocs({ kind, ticket, q: search, limit = 200 } = {}) {
+  function listDocs({ kind, ticket, q: search, limit = 100, offset = 0 } = {}) {
+    limit = Math.min(200, Number(limit) || 100); offset = Math.max(0, Number(offset) || 0);
     if (search) {
       const terms = String(search).replace(/["'*^():]/g, ' ').trim().split(/\s+/).filter(Boolean).map((w) => `"${w}"*`).join(' ');
       if (!terms) return [];
       return q(`SELECT d.*, snippet(docs_fts, 2, '[', ']', ' … ', 18) AS snippet FROM docs_fts f JOIN docs d ON d.id = f.doc
-        WHERE docs_fts MATCH ? AND (? IS NULL OR d.kind = ?) AND (? IS NULL OR d.ticket = ?) ORDER BY rank LIMIT ?`)
-        .all(terms, kind || null, kind || null, ticket || null, ticket || null, limit).map((r) => ({ ...r }));
+        WHERE docs_fts MATCH ? AND (? IS NULL OR d.kind = ?) AND (? IS NULL OR d.ticket = ?) ORDER BY rank LIMIT ? OFFSET ?`)
+        .all(terms, kind || null, kind || null, ticket || null, ticket || null, limit, offset).map((r) => ({ ...r }));
     }
-    return q('SELECT * FROM docs WHERE (? IS NULL OR kind = ?) AND (? IS NULL OR ticket = ?) ORDER BY updated_at DESC LIMIT ?')
-      .all(kind || null, kind || null, ticket || null, ticket || null, limit).map((r) => ({ ...r }));
+    return q('SELECT * FROM docs WHERE (? IS NULL OR kind = ?) AND (? IS NULL OR ticket = ?) ORDER BY updated_at DESC LIMIT ? OFFSET ?')
+      .all(kind || null, kind || null, ticket || null, ticket || null, limit, offset).map((r) => ({ ...r }));
   }
 
   function docContent(id, version) {
@@ -248,13 +367,14 @@ export function openStore(dataDir) {
         const { log, ...data } = t;
         st.upTicket.run(t.id, Number(t.id.slice(2)) || 0, t.status, t.priority, t.type, t.assignee, t.archived ? 1 : 0, t.updatedAt, JSON.stringify(data));
         for (const l of log || []) st.addLog.run(t.id, l.at, l.actor, l.kind, l.message);
+        syncArtifacts(t);
       }
       for (const e of events || []) st.addEvent.run(e.seq, e.at, e.type, e.actor, e.ticket, e.inbox ? 1 : 0, JSON.stringify(e));
     });
   }
 
   return {
-    db, meta, setMeta, loadBoard, allLinks, persist, fullLog, inboxSince, eventsBefore, decisions, empty, importBoard,
+    db, meta, setMeta, loadBoard, allLinks, readTicket, loadTicket, isHot, queryTickets, statusCounts, queryAssets, mentioning, briefOf, childrenOf, sharing, forget: (id) => ticketCache.delete(id), persist, fullLog, inboxSince, eventsBefore, decisions, empty, importBoard,
     createDoc, addVersion, patchDoc, getDoc, listDocs, docContent, findDocBySource, textOf,
   };
 }

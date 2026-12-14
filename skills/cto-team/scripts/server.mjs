@@ -25,7 +25,10 @@ const SERVER_FILE = path.join(DATA_DIR, 'server.json');
 const UI_FILE = path.join(HERE, '..', 'ui', 'index.html');
 const MAX_EVENTS = 2000;
 const MAX_TICKET_LOG = 400; // kept in memory per ticket; the database keeps every line
-const PUBLIC_LOG = 40; // log lines per ticket sent to the page; the ticket modal fetches the rest
+const PUBLIC_LOG = 40;
+/** Done tickets stay in memory (and on the page) for this many days after their last change; older ones are paged from the database. */
+const HOT_DAYS = 7;
+const hotSince = () => new Date(Date.now() - HOT_DAYS * 864e5).toISOString(); // log lines per ticket sent to the page; the ticket modal fetches the rest
 const MAX_BODY = 1024 * 1024;
 const MAX_WAIT_S = 280;
 
@@ -58,7 +61,11 @@ function migrate(b) {
   for (const r of ROSTER) {
     if (!out.agents[r.id]) out.agents[r.id] = { state: 'idle', ticket: null, activity: '', updatedAt: nowIso() };
   }
-  for (const t of out.tickets) {
+  for (const t of out.tickets) migrateTicket(t);
+  return out;
+}
+function migrateTicket(t) {
+  {
     t.log = t.log || [];
     t.artifacts = t.artifacts || [];
     t.acceptance = t.acceptance || [];
@@ -66,7 +73,7 @@ function migrate(b) {
     t.summary = t.summary || '';
     t.pr = t.pr || null;
   }
-  return out;
+  return t;
 }
 
 const store = openStore(DATA_DIR);
@@ -81,7 +88,7 @@ function load() {
       console.error(`Could not import board.json (${e.message}); it is left untouched and the board starts empty`);
     }
   }
-  return migrate(store.loadBoard(MAX_TICKET_LOG) || {});
+  return migrate(store.loadBoard(MAX_TICKET_LOG, hotSince()) || {});
 }
 
 let board = load();
@@ -133,6 +140,7 @@ function publicTicket(t) {
 function publicBoard() {
   return {
     ...board,
+    counts: store.statusCounts(), hotDays: HOT_DAYS,
     tickets: board.tickets.map(publicTicket),
     events: board.events.slice(-150),
     roster: ROSTER,
@@ -148,9 +156,10 @@ const streams = new Set();
 let waiters = [];
 
 let sentSeq = board.seq;
-function commit() {
+function commit(removed = []) {
   const changed = save();
   const patch = {
+    removed, counts: store.statusCounts(),
     tickets: board.tickets.filter((t) => changed.has(t.id)).map(publicTicket),
     events: board.events.filter((e) => e.seq > sentSeq),
     agents: board.agents, settings: board.settings, seq: board.seq, nextId: board.nextId, remote: publicRemote(),
@@ -211,10 +220,33 @@ function actorOf(body, fallback) {
   if (!ACTORS.includes(a)) bad(`actor must be one of ${ACTORS.join(', ')}`);
   return a;
 }
+/** A ticket to change: from memory, or loaded from the database (it then stays in memory until it goes cold again). */
 function ticketOr404(id) {
-  const t = board.tickets.find((x) => x.id.toLowerCase() === String(id).toLowerCase());
-  if (!t) throw new HttpError(404, `no ticket ${id}`);
+  let t = board.tickets.find((x) => x.id.toLowerCase() === String(id).toLowerCase());
+  if (!t) {
+    t = store.loadTicket(id, MAX_TICKET_LOG);
+    if (!t) throw new HttpError(404, `no ticket ${id}`);
+    migrateTicket(t);
+    board.tickets.push(t);
+  }
   return t;
+}
+/** A ticket to read: from memory, else straight from the database without loading it. */
+function readTicket(id) {
+  const t = board.tickets.find((x) => x.id.toLowerCase() === String(id).toLowerCase()) || store.readTicket(id);
+  if (!t) throw new HttpError(404, `no ticket ${id}`);
+  return migrateTicket(t);
+}
+/** Drop cold tickets from memory: archived ones, and done ones untouched for HOT_DAYS with no open pull request. */
+function evictCold() {
+  const since = hotSince(), busyOn = new Set(Object.values(board.agents).map((a) => a.ticket).filter(Boolean));
+  const cold = board.tickets.filter((t) => !busyOn.has(t.id) && (t.archived || (t.status === 'done' && t.updatedAt < since && t.pr?.state !== 'OPEN')));
+  if (!cold.length) return [];
+  save();
+  const ids = new Set(cold.map((t) => t.id));
+  board.tickets = board.tickets.filter((t) => !ids.has(t.id));
+  for (const id of ids) store.forget(id);
+  return [...ids];
 }
 
 // ---------------------------------------------------------------- handlers
@@ -617,39 +649,23 @@ function relatedTickets(t) {
   const out = new Map();
   const add = (id, why) => {
     if (!id || id === t.id) return;
-    const o = board.tickets.find((x) => x.id === id);
+    const mem = board.tickets.find((x) => x.id === id);
+    const o = mem ? { id, title: mem.title, status: mem.status, archived: !!mem.archived } : store.briefOf(id);
     if (!o) return;
-    const r = out.get(id) || { id, title: o.title, status: o.status, archived: !!o.archived, why: [] };
+    const r = out.get(id) || { id, title: o.title, status: o.status, archived: o.archived, why: [] };
     if (!r.why.includes(why)) r.why.push(why);
     out.set(id, r);
   };
   add(t.parent, 'parent');
-  for (const o of board.tickets) if (o.parent === t.id) add(o.id, 'sub-task');
+  for (const id of store.childrenOf(t.id)) add(id, 'sub-task');
   const own = [t.title, t.summary, t.description, ...(t.acceptance || []), ...t.log.map((l) => l.message), t.escalation?.question, t.escalation?.context].join('\n');
   for (const id of refsIn(own)) add(id, 'mentioned here');
-  for (const o of board.tickets) {
-    if (o.id === t.id) continue;
-    const theirs = [o.title, o.summary, o.description, ...(o.acceptance || []), ...o.log.map((l) => l.message)].join('\n');
-    if (refsIn(theirs).has(t.id)) add(o.id, 'mentions this');
-  }
-  for (const l of store.allLinks()) {
-    if (l.srcTicket === t.id && /^T-\d+$/.test(l.dst)) add(l.dst, `linked from ${l.src}`);
-    if (l.dst === t.id && l.srcTicket && l.srcTicket !== t.id) add(l.srcTicket, `its ${l.src} links here`);
-  }
-  if (t.branch) for (const o of board.tickets) if (o.id !== t.id && o.branch === t.branch) add(o.id, 'same branch');
-  if (t.pr) for (const o of board.tickets) if (o.id !== t.id && o.pr?.url === t.pr.url) add(o.id, 'same pull request');
-  return [...out.values()].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
-}
-/** Every artifact on the board, newest first, with the tickets its document links to. */
-function listAssets() {
-  const linksBy = new Map();
-  for (const l of store.allLinks()) if (/^T-\d+$/.test(l.dst)) { const s = linksBy.get(l.src) || new Set(); s.add(l.dst); linksBy.set(l.src, s); }
-  const out = [];
-  for (const t of board.tickets) t.artifacts.forEach((a, n) => {
-    const linked = a.doc ? [...(linksBy.get(a.doc) || [])].filter((x) => x !== t.id) : [];
-    out.push({ ...a, ticket: t.id, index: n, ticketTitle: t.title, ticketStatus: t.status, archived: !!t.archived, linked, url: a.kind === 'url' ? a.path : a.doc ? `/api/docs/${a.doc}/raw` : `/api/tickets/${t.id}/artifacts/${n}` });
-  });
-  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  for (const id of store.mentioning(t.id)) add(id, 'mentions this');
+  for (const l of store.db.prepare("SELECT l.src, l.dst FROM doc_links l JOIN docs d ON d.id = l.src WHERE d.ticket = ? AND l.dst LIKE 'T-%'").all(t.id)) add(l.dst, `linked from ${l.src}`);
+  for (const l of store.db.prepare('SELECT l.src, d.ticket FROM doc_links l JOIN docs d ON d.id = l.src WHERE l.dst = ? AND d.ticket IS NOT NULL').all(t.id)) add(l.ticket, `its ${l.src} links here`);
+  if (t.branch) for (const id of store.sharing('$.branch', t.branch, t.id)) add(id, 'same branch');
+  if (t.pr) for (const id of store.sharing('$.pr.url', t.pr.url, t.id)) add(id, 'same pull request');
+  return [...out.values()].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2))).slice(0, 60);
 }
 
 function setPr(id, body) {
@@ -693,6 +709,7 @@ function refreshPr(t) {
   });
 }
 
+setInterval(() => { const gone = evictCold(); if (gone.length) commit(gone); }, 3600 * 1000).unref();
 let prTick = 0;
 setInterval(() => {
   prTick++;
@@ -718,7 +735,7 @@ function isInside(child, parent) {
 }
 
 function serveArtifact(res, id, n) {
-  const t = ticketOr404(id);
+  const t = readTicket(id);
   const a = t.artifacts[Number(n)];
   if (!a || a.kind !== 'file') throw new HttpError(404, 'no such artifact');
   if (a.doc) return serveDoc(res, a.doc);
@@ -936,11 +953,13 @@ async function route(req, res) {
       waiters.push(w);
     });
   }
-  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) { const t = ticketOr404(match[1]); return send(res, 200, { ...t, log: store.fullLog(t.id), related: relatedTickets(t) }); }
-  if (m === 'GET' && p === '/api/assets') return send(res, 200, listAssets());
-  if (m === 'GET' && p === '/api/docs') return send(res, 200, store.listDocs({ kind: url.searchParams.get('kind'), ticket: url.searchParams.get('ticket'), q: url.searchParams.get('q') }));
+  if (m === 'GET' && (match = p.match(/^\/api\/tickets\/([^/]+)$/))) { const t = readTicket(match[1]); return send(res, 200, { ...t, log: store.fullLog(t.id), related: relatedTickets(t) }); }
+  const sp = Object.fromEntries(url.searchParams);
+  if (m === 'GET' && p === '/api/tickets') { const r = store.queryTickets(sp); r.items = r.items.map(migrateTicket); return send(res, 200, r); }
+  if (m === 'GET' && p === '/api/assets') return send(res, 200, store.queryAssets(sp));
+  if (m === 'GET' && p === '/api/docs') return send(res, 200, store.listDocs({ kind: url.searchParams.get('kind'), ticket: url.searchParams.get('ticket'), q: url.searchParams.get('q'), limit: sp.limit, offset: sp.offset }));
   if (m === 'GET' && p === '/api/decisions') return send(res, 200, store.decisions());
-  if (m === 'GET' && p === '/api/events') return send(res, 200, store.eventsBefore(Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER));
+  if (m === 'GET' && p === '/api/events') return send(res, 200, store.eventsBefore(Number(sp.before) || Number.MAX_SAFE_INTEGER, Math.min(200, Number(sp.limit) || 100)));
   if (m === 'GET' && (match = p.match(/^\/api\/docs\/([^/]+)$/))) return send(res, 200, docOr404(match[1]));
   if (m === 'GET' && (match = p.match(/^\/api\/docs\/([^/]+)\/raw$/))) return serveDoc(res, match[1], url.searchParams.get('v'));
   if (m === 'GET' && p === '/api/sessions') return send(res, 200, await listSessions());
