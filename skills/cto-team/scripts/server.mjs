@@ -172,6 +172,21 @@ class HttpError extends Error {
 }
 const bad = (msg) => { throw new HttpError(400, msg); };
 
+// The board is read by a busy CTO, so text the team writes has hard length limits.
+// The CTO's own text is never limited. Longer material belongs in an attached document.
+const LIMITS = { title: 80, summary: 200, message: 280, description: 1500, question: 200, context: 700, recommendation: 200, option: 120, criterion: 160, reason: 100 };
+function short(actor, field, value, max = LIMITS[field]) {
+  if (actor !== 'cto' && value && value.length > max) {
+    bad(`${field} is ${value.length} characters; the limit is ${max}. Say it in plain words and put the detail in an attached document (BOARD artifact).`);
+  }
+  return value;
+}
+function shortList(actor, field, items, maxItems) {
+  if (actor !== 'cto' && items.length > maxItems) bad(`${items.length} ${field}s; the limit is ${maxItems}.`);
+  for (const x of items) short(actor, field, x);
+  return items;
+}
+
 function str(v, max = 20000) {
   if (v === undefined || v === null) return '';
   if (typeof v !== 'string') v = String(v);
@@ -198,20 +213,20 @@ function ticketOr404(id) {
 
 function createTicket(body) {
   const actor = actorOf(body, 'cto');
-  const title = str(body.title, 200).trim();
+  const title = short(actor, 'title', str(body.title, 200).trim());
   if (!title) bad('title is required');
   const parent = body.parent ? ticketOr404(body.parent).id : null;
   const t = {
     id: `T-${board.nextId++}`,
     title,
-    description: str(body.description),
+    description: short(actor, 'description', str(body.description)),
     type: oneOf(body.type, TYPES, 'feature'),
     priority: oneOf(body.priority, PRIORITIES, 'P2'),
     status: actor === 'cto' ? 'backlog' : oneOf(body.status, STATUS_IDS, 'backlog'),
     assignee: ROLE_IDS.includes(body.assignee) ? body.assignee : null,
     progress: 0,
     parent,
-    acceptance: list(body.acceptance),
+    acceptance: shortList(actor, 'criterion', list(body.acceptance), 8),
     branch: null,
     createdBy: actor,
     createdAt: nowIso(),
@@ -234,16 +249,16 @@ function patchTicket(id, body) {
   const t = ticketOr404(id);
   const actor = actorOf(body, 'pm');
   const changes = [];
-  if (body.title !== undefined) { t.title = str(body.title, 200).trim() || t.title; changes.push('title'); }
-  if (body.description !== undefined) { t.description = str(body.description); changes.push('description'); }
+  if (body.title !== undefined) { t.title = short(actor, 'title', str(body.title, 200).trim()) || t.title; changes.push('title'); }
+  if (body.description !== undefined) { t.description = short(actor, 'description', str(body.description)); changes.push('description'); }
   if (body.type !== undefined) { t.type = oneOf(body.type, TYPES, t.type); changes.push(`type → ${t.type}`); }
   if (body.priority !== undefined && body.priority !== t.priority) {
     if (!PRIORITIES.includes(body.priority)) bad(`priority must be one of ${PRIORITIES.join(', ')}`);
     changes.push(`priority ${t.priority} → ${body.priority}`);
     t.priority = body.priority;
   }
-  if (body.acceptance !== undefined) { t.acceptance = list(body.acceptance); changes.push('acceptance criteria'); }
-  if (body.summary !== undefined) { t.summary = str(body.summary, 400).trim(); changes.push(`status: ${t.summary}`); }
+  if (body.acceptance !== undefined) { t.acceptance = shortList(actor, 'criterion', list(body.acceptance), 8); changes.push('acceptance criteria'); }
+  if (body.summary !== undefined) { t.summary = short(actor, 'summary', str(body.summary, 400).trim()); changes.push(`status: ${t.summary}`); }
   if (body.branch !== undefined) { t.branch = str(body.branch, 300) || null; changes.push(`branch → ${t.branch}`); }
   if (body.progress !== undefined) {
     const p = Math.max(0, Math.min(100, Math.round(Number(body.progress))));
@@ -277,7 +292,7 @@ function patchTicket(id, body) {
 function logTicket(id, body) {
   const t = ticketOr404(id);
   const actor = actorOf(body, 'pm');
-  const message = str(body.message, 8000).trim();
+  const message = short(actor, 'message', str(body.message, 8000).trim());
   if (!message) bad('message is required');
   if (body.progress !== undefined && body.progress !== null && body.progress !== '') {
     const p = Math.max(0, Math.min(100, Math.round(Number(body.progress))));
@@ -310,19 +325,19 @@ function escalate(id, body) {
   const t = ticketOr404(id);
   const actor = actorOf(body, 'pm');
   if (actor !== 'pm') throw new HttpError(403, 'only the Product Manager escalates to the CTO');
-  const question = str(body.question, 1000).trim();
+  const question = short(actor, 'question', str(body.question, 1000).trim());
   if (!question) bad('question is required');
   if (t.escalation && !t.escalation.answer && !t.escalation.withdrawn) bad(`${t.id} already has an open question for the CTO`);
   const kind = body.kind === 'review' ? 'review' : 'question';
   t.escalation = {
     kind,
-    reasons: list(body.reasons).slice(0, 8),
+    reasons: shortList(actor, 'reason', list(body.reasons), 5),
     links: list(body.links).slice(0, 8),
     decision: null,
     question,
-    context: str(body.context, 6000),
-    options: list(body.options).slice(0, 6),
-    recommendation: str(body.recommendation, 1000),
+    context: short(actor, 'context', str(body.context, 6000)),
+    options: shortList(actor, 'option', list(body.options), 4),
+    recommendation: short(actor, 'recommendation', str(body.recommendation, 1000)),
     askedAt: nowIso(),
     answer: null,
     answeredAt: null,

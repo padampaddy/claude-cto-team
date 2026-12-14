@@ -17,19 +17,15 @@ Low-level design is the team's job: the architect designs, the PM approves, and 
 
 ## The board
 
-`http://127.0.0.1:4747`, updating live. Two views:
+`http://127.0.0.1:4747`, updating live. A compact, quiet layout in the style of Linear, with three views in the sidebar:
 
-**Overview** answers four questions at a glance:
-- **What has shipped?** A pull requests section with each PR's state, checks, size and review, refreshed from GitHub every minute (needs the `gh` CLI signed in).
-- **What needs me?** The headline says it ("One decision needs you"), and the PM's questions sit at the top, each with context, options, the PM's recommendation and a note box. Pick an option and send.
-- **Where is each ticket?** Every ticket in progress shows a six-stage track (Queued, Plan, Design, Build, Test, Done): finished stages filled, skipped stages dashed, and the current stage filling with its progress. Next to it: who is on it right now, how long it has been in this stage, and the latest update in their words.
-- **Who is doing what?** A team panel with every member's live status and current ticket, and an activity feed of everything that happens, in plain sentences.
+- **Overview**: one status line (what needs you, in progress, open PRs, done this week), a **pipeline diagram** showing every ticket in its stage, then short lists: *Needs you*, *In progress*, *Pull requests*, *Queued*, *Done*. Each row is a title and one plain sentence, with a mini stage track, PR chip and who's on it. On the right, a 14-day **activity chart** and the latest events.
+- **Board**: the kanban, one column per stage.
+- **Pull requests**: every PR's state, checks and size from GitHub (needs the `gh` CLI signed in), plus finished work still missing a PR.
 
-Below that are the queue (highest priority first) and finished work with its one-line result.
+Click any ticket to open it in a **modal**: the one-line summary first, any review or decision with Approve / Request changes, a **stage journey** (who worked each stage and for how long) with a time-per-stage bar, then *Done when*, sub-tasks and decisions. The full brief, deliverables (previewed inline) and activity are behind tabs. Press **N** for a new ticket, **/** to search, **Esc** to close. Light and dark mode, and phones.
 
-**Board** is the classic kanban, one column per stage, with tickets that need you marked in place.
-
-Open any ticket for its full journey (who worked each stage and for how long), the decisions the team made, acceptance criteria, deliverables previewed inline (research, design docs, mockups, QA reports), the activity history, and a box for leaving a note to the PM. Press **N** for a new ticket, **/** to search. Works in light and dark mode, and on a phone.
+Ticket text stays short because the server enforces it: titles 80 characters, summaries 200, log lines 280, descriptions 1,500. Longer material goes in attached documents.
 
 It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
 

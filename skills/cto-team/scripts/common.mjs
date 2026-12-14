@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** Bumped on any server change; `board.mjs start` restarts an older running server. */
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 
 export const ROSTER = [
   { id: 'pm', name: 'Product Manager', model: 'Opus', initials: 'PM', color: '#a78bfa', agentType: null },

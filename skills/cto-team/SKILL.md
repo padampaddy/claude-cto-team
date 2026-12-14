@@ -156,14 +156,23 @@ When the CTO asks what's going on, on every resume, and whenever a ticket ships,
 
 Never say "done", "shipped" or "fixed" for code work without the PR link. If a specialist wrote no code for a ticket that needed code, say so plainly and say what happens next.
 
-## 6b. Keep the board readable
+## 6b. Keep the board short and readable
 
-The CTO follows the work on the board, so write for a busy reader:
+The CTO reads the board in a few seconds per ticket. Write like a good status update, not a spec. The board **rejects** text from the team that is over these limits, so write short the first time:
 
-- **Every ticket has a summary** (`BOARD update <id> --summary "..."`): one plain sentence on where it stands, refreshed at every handoff. Example: "Fix written and tested; QA is checking it on Safari." It is the first thing the CTO reads.
-- **Log lines are one short sentence** (aim for under 140 characters) in plain words: what happened and what's next. No commit hashes, file paths, worktree paths or test counts in logs: those go in the PR and in the attached documents.
+| Field | Limit | What goes in it |
+|---|---|---|
+| Title | 80 characters | What it is, in plain words. "Confirm before Regenerate spends a video credit", not a sentence with codes and context. |
+| Summary (`--summary`) | 200 characters | One sentence on where it stands. Refresh it at every handoff. "Fix written and tested; QA is checking it now." It is the first thing the CTO reads. |
+| Description | 1,500 characters | **Problem** (1–2 lines), **Outcome** (1 line), **Plan** (3–5 bullets). Specs, analysis and research go in a document attached with `BOARD artifact`. |
+| Acceptance criteria | 8 items, 160 characters each | One checkable outcome per line. |
+| Log line | 280 characters (aim for under 140) | What happened and what's next. No commit hashes, file paths, worktree paths or test counts. |
+| Question / review | 200 characters, context 700, up to 4 options of 120 | One decision. The design or PR is linked, not pasted. |
+
 - One log per real milestone, not per command. Brief specialists to do the same (their agent files already say so).
-- Results and decisions say what changes for users first, then the technical detail if needed.
+- Results and decisions say what changes for users first.
+- Plain words over jargon: "deletes now finish" beats "FK index cascade fix".
+- If an error says a field is too long, shorten it; don't split it across several logs.
 
 ## 7. The work loop
 
