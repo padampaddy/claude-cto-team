@@ -175,7 +175,27 @@ function addGitExclude(projectRoot) {
 
 // ---------------------------------------------------------------- commands
 
-async function start() {
+/** One start at a time per board: the PM and the CTO's terminal can both run `start` at the same moment. */
+async function withStartLock(fn) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const lock = path.join(DATA_DIR, 'start.lock');
+  const until = Date.now() + 30000;
+  for (;;) {
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch {
+      let stale = true;
+      try { const st = fs.statSync(lock); stale = Date.now() - st.mtimeMs > 30000 || !alive(Number(fs.readFileSync(lock, 'utf8'))); } catch { continue; }
+      if (stale) { try { fs.unlinkSync(lock); } catch { /* another start took it */ } continue; }
+      if (Date.now() > until) die(`Another start is still running (${lock}).`);
+      await sleep(200);
+    }
+  }
+  try { return await fn(); } finally { try { fs.unlinkSync(lock); } catch { /* gone */ } }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid) => { try { return !!pid && process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; } };
+
+function start() { return withStartLock(startLocked); }
+async function startLocked() {
   const info = readServerInfo();
   const h = await healthy(info);
   if (h && h.version === VERSION) {
@@ -185,26 +205,31 @@ async function start() {
   if (h) {
     console.log(`Upgrading the running board (v${h.version || '1.0'} → v${VERSION})…`);
     await api('POST', '/api/shutdown', {});
-    await new Promise((r) => setTimeout(r, 600));
+    // Never start a second server beside the old one: wait until it has really gone.
+    const gone = Date.now() + 10000;
+    while ((await healthy(info)) || alive(info.pid)) {
+      if (Date.now() > gone) die(`The old board (pid ${info.pid}) did not stop. Stop it, then run start again.`);
+      await sleep(250);
+    }
   }
   fs.mkdirSync(DATA_DIR, { recursive: true });
   addGitExclude(path.dirname(DATA_DIR));
   try { fs.unlinkSync(SERVER_FILE); } catch { /* stale or absent */ }
   const logFd = fs.openSync(path.join(DATA_DIR, 'server.log'), 'a');
-  const args = [SERVER, '--data', DATA_DIR, '--port', String(opts.port || 4747)];
+  const args = [SERVER, '--data', DATA_DIR, '--port', String(opts.port || info?.port || 4747)];
   if (typeof opts.name === 'string') args.push('--name', opts.name);
   const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', logFd, logFd], windowsHide: true, cwd: path.dirname(DATA_DIR) });
   child.unref();
-  const until = Date.now() + 10000;
+  const until = Date.now() + 15000;
   while (Date.now() < until) {
-    await new Promise((r) => setTimeout(r, 200));
+    await sleep(200);
     const now = readServerInfo();
     if (now && (await healthy(now))) {
       console.log(`Board running: ${now.url}\nData: ${DATA_DIR}`);
       return;
     }
   }
-  die(`Board did not start within 10s. See ${path.join(DATA_DIR, 'server.log')}`);
+  die(`Board did not start within 15s. See ${path.join(DATA_DIR, 'server.log')}`);
 }
 
 async function stop() {

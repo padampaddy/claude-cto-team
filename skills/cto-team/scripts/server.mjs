@@ -1080,4 +1080,11 @@ function listen(port, triesLeft) {
     console.log(`CTO Team board for "${board.project.name}" at http://${HOST}:${activePort}  (data: ${DATA_DIR})`);
   });
 }
+// Two servers on one board would each hold their own copy in memory and overwrite each other's changes.
+try {
+  const other = JSON.parse(fs.readFileSync(SERVER_FILE, 'utf8'));
+  let up = false;
+  try { up = other.pid !== process.pid && !!process.kill(other.pid, 0); } catch (e) { up = e.code === 'EPERM'; }
+  if (up) { console.error(`Another board server (pid ${other.pid}, ${other.url}) already serves this board. Not starting a second one.`); process.exit(1); }
+} catch { /* no server file: nothing else is running */ }
 listen(BASE_PORT, 20);
