@@ -346,7 +346,8 @@ function escalate(id, body) {
   t.status = 'blocked';
   enterStage(t, 'pm');
   addLog(t, 'pm', 'escalation', kind === 'review' ? `Asked the CTO to review: ${question}` : `Asked the CTO: ${question}`);
-  setAgent('pm', { state: 'blocked', ticket: t.id, activity: `Waiting on CTO ${kind === 'review' ? 'review' : 'decision'}: ${question.slice(0, 200)}` });
+  // A ticket waiting on the CTO parks in its own column and frees its WIP slot: the PM is not blocked, it moves on.
+  setAgent('pm', { state: 'working', ticket: null, activity: `Asked the CTO about ${t.id}; moving on to other tickets` });
   emit('escalation.opened', 'pm', t.id, question, { kind });
   return t;
 }

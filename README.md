@@ -20,7 +20,7 @@ Low-level design is the team's job: the architect designs, the PM approves, and 
 `http://127.0.0.1:4747`, updating live. A compact, quiet layout in the style of Linear, with three views in the sidebar:
 
 - **Overview**: one status line (what needs you, in progress, open PRs, done this week), a **pipeline diagram** showing every ticket in its stage, then short lists: *Needs you*, *In progress*, *Pull requests*, *Queued*, *Done*. Each row is a title and one plain sentence, with a mini stage track, PR chip and who's on it. On the right, a 14-day **activity chart** and the latest events.
-- **Board**: the kanban, one column per stage.
+- **Board**: the kanban. The first column, **Needs you**, holds every ticket waiting on your review or decision; those tickets don't count against the team's work-in-progress limit, so the rest keeps moving. A filter bar (person, type, priority, PR state) narrows the board, and cards show type, priority, PR and who's on them. The team can filter too: `BOARD ls --assignee developer --priority P1`.
 - **Pull requests**: every PR's state, checks and size from GitHub (needs the `gh` CLI signed in), plus finished work still missing a PR.
 
 Click any ticket to open it in a **modal**: the one-line summary first, any review or decision with Approve / Request changes, a **stage journey** (who worked each stage and for how long) with a time-per-stage bar, then *Done when*, sub-tasks and decisions. The full brief, deliverables (previewed inline) and activity are behind tabs. Press **N** for a new ticket, **/** to search, **Esc** to close. Light and dark mode, and phones.

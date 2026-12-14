@@ -29,7 +29,8 @@ Server
   url                                      print the board URL
 
 Reading
-  ls [--status <col>] [--all]              tickets by column, plus the team roster
+  ls [--status <col>] [--all] [--assignee role] [--type t] [--priority P1] [--mine]
+                                           tickets by column, plus the team roster (--mine: --as role)
   show <id>                                one ticket in full (log, artifacts, escalation)
   inbox                                    new CTO activity since you last looked (non-blocking)
   wait [--timeout 1800]                    block until the CTO does something, then print it
@@ -193,7 +194,8 @@ async function stop() {
 
 async function ls() {
   const b = await api('GET', '/api/board');
-  console.log(`${b.project.name} — ${readServerInfo()?.url}   (WIP limit ${b.settings.wipLimit}, pull requests ${b.settings.openPRs === false ? 'off' : 'on'})`);
+  const inFlight = b.tickets.filter((t) => !t.archived && ['planning', 'design', 'in_progress', 'qa'].includes(t.status)).length;
+  console.log(`${b.project.name} — ${readServerInfo()?.url}   (in flight ${inFlight}/${b.settings.wipLimit}; Needs CTO tickets don't count; pull requests ${b.settings.openPRs === false ? 'off' : 'on'})`);
   console.log('\nTeam:');
   for (const r of b.roster) {
     const a = b.agents[r.id];
@@ -201,7 +203,9 @@ async function ls() {
   }
   const cols = typeof opts.status === 'string' ? [opts.status] : STATUS_IDS;
   for (const c of cols) {
-    let ts = b.tickets.filter((t) => t.status === c && (opts.all || !t.archived));
+    let ts = b.tickets.filter((t) => t.status === c && (opts.all || !t.archived)
+      && (!opts.assignee || t.assignee === opts.assignee) && (!opts.mine || t.assignee === (opts.as || 'pm'))
+      && (!opts.type || t.type === opts.type) && (!opts.priority || t.priority === opts.priority));
     if (!ts.length) continue;
     ts = ts.sort((x, y) => x.priority.localeCompare(y.priority) || Date.parse(y.updatedAt) - Date.parse(x.updatedAt));
     if (c === 'done' && !opts.all) ts = ts.slice(0, 10);

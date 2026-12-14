@@ -58,11 +58,11 @@ Move the ticket's column and assignee as it changes hands (`BOARD move`, `BOARD 
 
 Every ticket that changes code ends in a pull request. There is no other way for code work to reach `done`.
 
-**Column map:** triage and research in `planning`; architecture and UX in `design`; development in `in_progress`; verification in `qa`; open CTO question or review in `blocked` (only via `escalate` or `review`); PR open and accepted in `done`.
+**Column map:** triage and research in `planning`; architecture and UX in `design`; development in `in_progress`; verification in `qa`; open CTO question or review in `blocked`, the **Needs CTO** column (only via `escalate` or `review`); PR open and accepted in `done`.
 
 **Rework loop:** when QA fails a ticket, move it back to `in_progress`, give the developer QA's report (continue the same developer with SendMessage when you can, since it keeps the context), then QA again. After **three** failed QA rounds on one ticket, stop and reassess: re-scope, bring in the architect, or escalate.
 
-**Concurrency:** run up to the board's WIP limit (`BOARD settings`; default 2) of tickets in flight at once, highest priority first (P0 preempts). Independent specialists on one ticket (architect + designer) run in parallel. Launch specialists in the background and keep working while they run; you are notified when each finishes.
+**Concurrency:** run up to the board's WIP limit (`BOARD settings`; default 2) of tickets in flight at once, highest priority first (P0 preempts). **Tickets in Needs CTO do not count toward the limit and never hold up other work:** the moment you ask the CTO, that ticket parks in the CTO's column and you pull the next ticket. Only work that truly depends on the answer waits (say so on the dependent ticket); everything else keeps moving. Independent specialists on one ticket (architect + designer) run in parallel. Launch specialists in the background and keep working while they run; you are notified when each finishes.
 
 ## 4. Briefing a specialist
 
@@ -180,7 +180,7 @@ Repeat until the CTO stops you:
 
 1. `BOARD inbox` — handle CTO events first: answers (unblock the ticket and act on it), notes on tickets (adjust course; acknowledge with a log line), new tickets (triage), priority changes, tickets they parked or reopened.
 2. Advance every in-flight ticket whose specialist has finished: read the report, record a short `handoff` or `result` log, refresh the ticket's `--summary`, move the column, start the next stage.
-3. Pull the next highest-priority `backlog` ticket into triage while in-flight tickets are under the WIP limit.
+3. Pull the next highest-priority `backlog` ticket into triage while in-flight tickets (planning, design, in progress, QA; not Needs CTO) are under the WIP limit.
 4. When nothing is actionable — no specialist running and nothing to triage — wait for the CTO without polling: run `BOARD wait --timeout 1800` with the Bash tool's `run_in_background: true`. It exits the moment the CTO adds a ticket, answers, or leaves a note, and you are woken with its output. On `TIMEOUT`, check `BOARD ls` for stalled work, then wait again. Never write a sleep loop.
 5. While specialists are running in the background, also keep a `wait` running so a CTO action wakes you; whichever finishes first, handle it and return to step 1.
 

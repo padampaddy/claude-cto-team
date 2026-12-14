@@ -43,7 +43,7 @@ a:hover { text-decoration: underline; }
 h1, h2, h3, h4, p { margin: 0; }
 svg.i { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .muted { color: var(--ink3); }
-.mobile { display: none; }
+.mobile { display: none !important; }
 .mono { font-variant-numeric: tabular-nums; }
 
 /* shell */
@@ -186,7 +186,22 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .tl:hover { text-decoration: underline; }
 
 /* board */
-.kan { display: grid; grid-template-columns: repeat(6, minmax(180px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
+.fbar select { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; height: 28px; padding: 0 6px; color: var(--ink2); font-size: 13px; box-shadow: var(--shadow); cursor: pointer; }
+.fbar select.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.fbar .fl { color: var(--ink3); font-size: 12px; margin-right: 2px; }
+.fbar .cnt { color: var(--ink3); font-size: 12px; margin-left: 6px; }
+.fbar button { color: var(--ink3); font-size: 12px; padding: 4px 6px; border-radius: 5px; }
+.fbar button:hover { color: var(--ink); background: var(--hover); }
+.kcol.cto { background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); border-radius: 8px; padding: 8px 6px 6px; }
+.kcol.cto h3 { color: var(--amber); font-weight: 600; }
+.kcol.cto .kcard { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.kq { color: var(--ink2); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ty { font-size: 11px; color: var(--ink3); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.ty.bug { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.ty.research { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+.prio.p1 { color: var(--amber); }
+.kan { display: grid; grid-template-columns: repeat(7, minmax(172px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
 .kcol h3 { font-size: 12px; font-weight: 500; color: var(--ink2); display: flex; gap: 6px; align-items: center; padding: 2px 4px 8px; }
 .kcol h3 span { color: var(--ink3); }
 .kc { display: grid; gap: 6px; }
@@ -194,7 +209,7 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .kcard:hover { border-color: var(--ink3); }
 .kcard.ask { border-color: var(--amber); }
 .kcard .t { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.kcard .m { display: flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 12px; }
+.kcard .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--ink3); font-size: 12px; }
 .kcard .m .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .pbar { height: 3px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--accent); }
@@ -325,7 +340,7 @@ textarea:focus, input.txt:focus { border-color: var(--accent); box-shadow: 0 0 0
   .app { grid-template-columns: minmax(0, 1fr); }
   .side { display: none; }
   .bar .crumb, .bar h1, .search kbd { display: none; }
-  .mobile { display: inline-flex; }
+  .mobile { display: inline-flex !important; }
   #mview { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); height: 28px; padding: 0 6px; font-weight: 600; }
   .bar { padding: 0 12px; }
   .content { padding: 14px 12px 40px; }
@@ -404,7 +419,7 @@ const VIEWS = [
   ['board', 'Board', '<path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/>'],
   ['prs', 'Pull requests', '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/>'],
 ];
-const S = { b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
+const S = { f: JSON.parse(localStorage.getItem('ctoteam.f') || '{}'), b: null, view: localStorage.getItem('ctoteam.view') || 'overview', open: null, tab: 'overview', q: '', choice: {}, files: {}, prev: {}, all: {}, more: {}, nt: 'feature', np: 'P2', wip: 2 };
 if (!VIEWS.some((v) => v[0] === S.view)) S.view = 'overview';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -431,7 +446,28 @@ const isAsk = (t) => !!(t.escalation && !t.escalation.answer && !t.escalation.wi
 const isReview = (t) => t.escalation?.kind === 'review';
 const stageOf = (t) => (t.status === 'blocked' ? (t.escalation?.returnTo || 'planning') : t.status);
 const stageIdx = (t) => Math.max(0, STAGES.findIndex((s) => s.id === stageOf(t)));
-const matches = (t) => !S.q || `${t.id} ${t.title} ${t.summary || ''} ${t.description}`.toLowerCase().includes(S.q.toLowerCase());
+const matches = (t) => (!S.q || `${t.id} ${t.title} ${t.summary || ''} ${t.description}`.toLowerCase().includes(S.q.toLowerCase())) && passF(t);
+function passF(t) {
+  const f = S.f;
+  if (f.who === 'cto' && !isAsk(t)) return false;
+  if (f.who && f.who !== 'cto' && t.assignee !== f.who && !busy(t).includes(f.who)) return false;
+  if (f.type && t.type !== f.type) return false;
+  if (f.prio && t.priority !== f.prio) return false;
+  if (f.pr === 'yes' && !t.pr) return false;
+  if (f.pr === 'no' && (t.pr || !t.branch)) return false;
+  return true;
+}
+function filterBar() {
+  const f = S.f, sel = (k, label, opts) => `<select data-f="${k}" class="${f[k] ? 'on' : ''}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${v}" ${(f[k] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const active = Object.values(f).some(Boolean);
+  const n = S.b.tickets.filter((t) => !t.archived && matches(t)).length;
+  return `<div class="fbar"><span class="fl">Filter</span>
+    ${sel('who', 'Person', [['', 'Anyone'], ['cto', 'You (CTO)'], ...S.b.roster.map((r) => [r.id, r.name.replace('Senior ', '')])])}
+    ${sel('type', 'Type', [['', 'All types'], ...Object.entries(TYPES)])}
+    ${sel('prio', 'Priority', [['', 'Any priority'], ...Object.entries(PRIO)])}
+    ${sel('pr', 'Pull request', [['', 'Any PR state'], ['yes', 'Has a PR'], ['no', 'Finished, no PR']])}
+    ${active ? '<button data-act="clearf">Clear</button>' : ''}<span class="cnt">${n} ticket${n === 1 ? '' : 's'}</span></div>`;
+}
 const live = () => S.b.tickets.filter((t) => !t.archived && matches(t));
 const busy = (t) => S.b.roster.filter((r) => S.b.agents[r.id]?.ticket === t.id && S.b.agents[r.id].state !== 'idle').map((r) => r.id);
 const enteredAt = (t) => (t.history?.length ? t.history[t.history.length - 1].at : t.updatedAt);
@@ -530,7 +566,7 @@ function render() {
   $('#vtitle').textContent = v[1];
   $('#mview').value = S.view;
   $('#vsub').textContent = `· ${S.b.project.name}`;
-  $('#page').innerHTML = S.view === 'board' ? board() : S.view === 'prs' ? prsView() : overview();
+  $('#page').innerHTML = S.view === 'board' ? filterBar() + board() : S.view === 'prs' ? filterBar() + prsView() : overview();
   ticketModal();
   const asks = S.b.tickets.filter((t) => !t.archived && isAsk(t)).length;
   document.title = `${asks ? `(${asks}) ` : ''}${S.b.project.name} · CTO Team`;
@@ -588,9 +624,9 @@ function overview() {
 
 function pipeline(all) {
   const total = Math.max(1, all.length);
-  return `<section class="pnl"><div class="pnl-h"><h2>Pipeline</h2><span class="sub">where every ticket is now</span><span class="r"><span class="si ask sm">!</span>needs you</span></div>
+  return `<section class="pnl"><div class="pnl-h"><h2>Pipeline</h2><span class="sub">where every ticket is now</span><span class="r">${all.filter(isAsk).length ? `<span class="si ask sm">!</span>${all.filter(isAsk).map((t) => `<button class="chip ask" data-open="${t.id}" title="${esc(t.title)}">${t.id}</button>`).join('')} waiting on you, not blocking the rest` : ''}</span></div>
     <div class="flow">${STAGES.map((s, i) => {
-      let ts = all.filter((t) => stageOf(t) === s.id);
+      let ts = all.filter((t) => !isAsk(t) && stageOf(t) === s.id);
       const n = ts.length;
       ts = s.id === 'done' ? ts.sort((a, b) => enteredAt(b).localeCompare(enteredAt(a))) : ts.sort((a, b) => isAsk(b) - isAsk(a) || byPrio(a, b));
       const shown = S.more[s.id] ? ts : ts.slice(0, 10);
@@ -665,19 +701,23 @@ function emptyState() {
 }
 
 // ---------- board + PR views
+function kcard(t, cto) {
+  const people = busy(t), who = people.length ? people : t.assignee && !['done', 'backlog'].includes(t.status) && !cto ? [t.assignee] : [];
+  return `<div class="kcard" data-open="${t.id}" tabindex="0" role="button">
+    <div class="m">${sicon(t, 'sm')}<span class="mono">${t.id}</span>${t.type !== 'feature' ? `<span class="ty ${t.type}">${TYPES[t.type]}</span>` : ''}${t.priority < 'P2' ? `<span class="prio ${t.priority.toLowerCase()}">${PRIO[t.priority]}</span>` : ''}<span class="r">${prChip(t)}${who.length ? `<span class="avs">${who.map(av).join('')}</span>` : ''}</span></div>
+    <div class="t">${esc(t.title)}</div>
+    ${cto ? `<div class="kq"><span class="tag ${isReview(t) ? 'rev' : 'q'}">${isReview(t) ? 'Review' : 'Decide'}</span> ${esc(t.escalation.question)}</div>` : ''}
+    ${['planning', 'design', 'in_progress', 'qa'].includes(t.status) && t.progress ? `<div class="pbar"><i style="width:${t.progress}%"></i></div>` : ''}
+  </div>`;
+}
 function board() {
   const all = live();
-  return `<div class="kan">${STAGES.map((s) => {
-    const inStage = all.filter((t) => stageOf(t) === s.id);
-    const ts = s.id === 'done' ? inStage.sort((a, b) => enteredAt(b).localeCompare(enteredAt(a))).slice(0, 40) : inStage.sort((a, b) => isAsk(b) - isAsk(a) || byPrio(a, b));
-    return `<div class="kcol"><h3>${s.label}<span>${inStage.length}</span></h3><div class="kc">${ts.map((t) => {
-      const people = busy(t);
-      return `<div class="kcard ${isAsk(t) ? 'ask' : ''}" data-open="${t.id}" tabindex="0" role="button">
-        <div class="m">${sicon(t, 'sm')}<span class="mono">${t.id}</span>${t.priority === 'P0' ? '<span class="prio">Urgent</span>' : ''}<span class="r">${prChip(t)}${people.length ? `<span class="avs">${people.map(av).join('')}</span>` : ''}</span></div>
-        <div class="t">${esc(t.title)}</div>
-        ${['planning', 'design', 'in_progress', 'qa'].includes(t.status) && t.progress ? `<div class="pbar"><i style="width:${t.progress}%"></i></div>` : ''}
-      </div>`;
-    }).join('') || '<p class="muted" style="padding:4px">Empty</p>'}</div></div>`;
+  const asks = all.filter(isAsk).sort((a, b) => a.escalation.askedAt.localeCompare(b.escalation.askedAt));
+  const cto = `<div class="kcol cto"><h3>${av('cto')}Needs you<span>${asks.length}</span></h3><div class="kc">${asks.map((t) => kcard(t, true)).join('') || '<p class="muted" style="padding:4px">Nothing waiting on you</p>'}</div></div>`;
+  return `<div class="kan">${cto}${STAGES.map((s) => {
+    const inStage = all.filter((t) => !isAsk(t) && stageOf(t) === s.id);
+    const ts = s.id === 'done' ? inStage.sort((a, b) => enteredAt(b).localeCompare(enteredAt(a))).slice(0, 40) : inStage.sort(byPrio);
+    return `<div class="kcol"><h3>${s.label}<span>${inStage.length}</span></h3><div class="kc">${ts.map((t) => kcard(t, false)).join('') || '<p class="muted" style="padding:4px">Empty</p>'}</div></div>`;
   }).join('')}</div>`;
 }
 function prsView() {
@@ -713,7 +753,7 @@ function ticketModal() {
         ${S.tab === 'brief' ? `<div class="md">${t.description ? md(t.description) : '<p class="muted">No brief yet.</p>'}</div>` : S.tab === 'files' ? filesTab(t) : S.tab === 'activity' ? activityTab(t) : summaryTab(t)}
       </div>
       <aside class="dp">
-        <div class="prop"><span>Stage</span><span style="flex-wrap:nowrap;align-items:flex-start">${sicon(t, 'sm')}<span style="margin-top:-2px">${isAsk(t) ? `Waiting for your ${isReview(t) ? 'review' : 'decision'}` : STAGES[stageIdx(t)].label}</span></span></div>
+        <div class="prop"><span>Stage</span><span style="flex-wrap:nowrap;align-items:flex-start">${sicon(t, 'sm')}<span style="margin-top:-2px">${isAsk(t) ? `Needs you (${isReview(t) ? 'review' : 'decision'})` : STAGES[stageIdx(t)].label}</span></span></div>
         ${['planning', 'design', 'in_progress', 'qa'].includes(t.status) ? `<div class="prop"><span>Progress</span><span>${t.progress}% of this stage</span></div>` : ''}
         <div class="prop"><span>Working now</span><span>${people.length ? people.map((p) => `${av(p)} ${esc(short(p))}`).join('<br>') : '<span class="muted">Nobody</span>'}</span></div>
         <div class="prop"><span>Owner</span><span>${t.assignee ? `${av(t.assignee)} ${esc(short(t.assignee))}` : '<span class="muted">Unassigned</span>'}</span></div>
@@ -846,13 +886,14 @@ document.addEventListener('click', async (ev) => {
   if (a === 'new') return openNew();
   if (a === 'settings') { S.wip = S.b.settings.wipLimit; $('#s-pr').checked = S.b.settings.openPRs !== false; segs(); return $('#m-set').classList.add('on'); }
   if (a === 'close') return closeT();
+  if (a === 'clearf') { S.f = {}; localStorage.removeItem('ctoteam.f'); return render(); }
   if (a === 'note') { const ta = $(`[data-keep="note-${S.open}"]`), m = ta.value.trim(); if (!m) return toast('Write a note first', true); await api('POST', `/api/tickets/${S.open}/log`, { actor: 'cto', message: m, kind: 'comment' }); ta.value = ''; return toast('Note sent to the PM'); }
   if (a === 'reopen') return api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', status: 'backlog', note: 'Reopened by the CTO' });
   if (a === 'park') return api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', status: 'backlog', note: 'Parked by the CTO' });
   if (a === 'archive') { const t = S.b.tickets.find((x) => x.id === S.open); await api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', archived: !t.archived }); if (!t.archived) closeT(); }
   return undefined;
 });
-document.addEventListener('change', (ev) => { if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
+document.addEventListener('change', (ev) => { if (ev.target.dataset.f !== undefined) { S.f[ev.target.dataset.f] = ev.target.value; localStorage.setItem('ctoteam.f', JSON.stringify(S.f)); render(); return; } if (ev.target.id === 'd-prio') api('PATCH', `/api/tickets/${S.open}`, { actor: 'cto', priority: ev.target.value }); });
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; render(); });
 $('#mview').addEventListener('change', (e) => { S.view = e.target.value; localStorage.setItem('ctoteam.view', S.view); render(); });
 $('#s-go').onclick = async () => { await api('PATCH', '/api/settings', { actor: 'cto', wipLimit: S.wip, openPRs: $('#s-pr').checked }); $('#m-set').classList.remove('on'); toast('Settings saved'); };
