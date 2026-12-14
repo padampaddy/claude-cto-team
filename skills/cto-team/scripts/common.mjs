@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** Bumped on any server change; `board.mjs start` restarts an older running server. */
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 export const ROSTER = [
   { id: 'pm', name: 'Product Manager', model: 'Opus', initials: 'PM', color: '#a78bfa', agentType: null },
@@ -22,8 +22,9 @@ export const COLUMNS = [
   { id: 'design', name: 'Design', hint: 'Architecture and UX' },
   { id: 'in_progress', name: 'In Progress', hint: 'Being built' },
   { id: 'qa', name: 'QA', hint: 'Independent verification' },
+  { id: 'shipping', name: 'Shipping', hint: 'Pull request open, waiting for CI to pass' },
   { id: 'blocked', name: 'Needs CTO', hint: 'Waiting on your decision' },
-  { id: 'done', name: 'Done', hint: 'Verified and accepted by the PM' },
+  { id: 'done', name: 'Done', hint: 'Verified; code tickets also have an open PR with passing CI' },
 ];
 export const STATUS_IDS = COLUMNS.map((c) => c.id);
 export const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];

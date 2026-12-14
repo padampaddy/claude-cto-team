@@ -100,7 +100,7 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .sec { margin-top: 16px; }
 
 /* pipeline diagram */
-.flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 12px 10px 14px; }
+.flow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 12px 10px 14px; }
 .stage { padding: 0 8px; position: relative; }
 .stage + .stage::before { content: ""; position: absolute; left: -4px; top: 6px; width: 6px; height: 6px; border-top: 1.5px solid var(--ink3); border-right: 1.5px solid var(--ink3); transform: rotate(45deg); opacity: .5; }
 .stage-h { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
@@ -138,7 +138,7 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .row .t2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); font-size: 12px; }
 .row .rt { display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 12px; white-space: nowrap; }
 .row .rt time { min-width: 26px; text-align: right; }
-.trk { display: inline-grid; grid-template-columns: repeat(6, 8px); gap: 2px; }
+.trk { display: inline-grid; grid-template-columns: repeat(7, 8px); gap: 2px; }
 .trk i { height: 4px; border-radius: 1px; background: var(--line); }
 .trk i.p { background: var(--ink3); }
 .trk i.n { background: var(--accent); }
@@ -202,7 +202,7 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .ty.bug { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
 .ty.research { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
 .prio.p1 { color: var(--amber); }
-.kan { display: grid; grid-template-columns: repeat(7, minmax(172px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
+.kan { display: grid; grid-template-columns: repeat(8, minmax(172px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
 .kcol h3 { font-size: 12px; font-weight: 500; color: var(--ink2); display: flex; gap: 6px; align-items: center; padding: 2px 4px 8px; }
 .kcol h3 span { color: var(--ink3); }
 .kc { display: grid; gap: 6px; }
@@ -212,6 +212,22 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .kcard .t { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kcard .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--ink3); font-size: 12px; }
 .kcard .m .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.stage.s-ship .stage-bar i { background: #3a9fb0; }
+.ci { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink2); margin-top: 6px; }
+.ci .cb { flex: 1; height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; display: flex; }
+.ci .cb i { height: 100%; }
+.ci .cb .p { background: var(--green); } .ci .cb .f { background: var(--red); } .ci .cb .r { background: var(--amber); opacity: .55; }
+.ci.fail { color: var(--red); } .ci.pass { color: var(--green); }
+.ci .spin { width: 8px; height: 8px; border: 1.5px solid var(--amber); border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ci .spin { animation: none; } }
+.shipbox { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+.shipbox.fail { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.shipbox.pass { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); }
+.shipbox h4 { font-size: 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.shipbox h4 .r { margin-left: auto; font-weight: 400; color: var(--ink3); }
+.shipbox ul { margin: 6px 0 0 16px; font-size: 12px; color: var(--red); }
+.shipbox p { font-size: 12px; color: var(--ink2); }
 .pbar { height: 3px; border-radius: 2px; background: var(--line2); overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--accent); }
 
@@ -241,7 +257,7 @@ kbd { font: 11px/1 Inter, sans-serif; color: var(--ink3); border: 1px solid var(
 .dp .act:hover { background: var(--hover); color: var(--ink); }
 
 /* journey */
-.jr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.jr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .jn { position: relative; padding-top: 2px; }
 .jn::before { content: ""; position: absolute; top: 8px; left: 16px; right: 2px; height: 2px; background: var(--line); }
 .jn:last-child::before { display: none; }
@@ -431,9 +447,10 @@ pre.logs { margin: 0; padding: 12px 14px; max-height: 60vh; overflow: auto; font
 {
 const STAGES = [
   { id: 'backlog', label: 'Queued' }, { id: 'planning', label: 'Plan' }, { id: 'design', label: 'Design' },
-  { id: 'in_progress', label: 'Build' }, { id: 'qa', label: 'Test' }, { id: 'done', label: 'Done' },
+  { id: 'in_progress', label: 'Build' }, { id: 'qa', label: 'Test' }, { id: 'shipping', label: 'Ship' }, { id: 'done', label: 'Done' },
 ];
-const STAGE_COLOR = ['#a3a8b0', '#7f97e6', '#a78be6', '#4a5bd4', '#d9963b', '#2f9d62'];
+const STAGE_COLOR = ['#a3a8b0', '#7f97e6', '#a78be6', '#4a5bd4', '#d9963b', '#3a9fb0', '#2f9d62'];
+const LAST = STAGES.length - 1;
 const COLORS = { pm: '#5a67d8', researcher: '#2a8aa0', architect: '#b0507a', designer: '#c46a2b', developer: '#3c8c58', qa: '#9c7d22', cto: '#6b7079' };
 const PRIO = { P0: 'Urgent', P1: 'High', P2: 'Normal', P3: 'Low' };
 const TYPES = { feature: 'Feature', bug: 'Bug', research: 'Research', chore: 'Chore' };
@@ -511,12 +528,41 @@ function prChip(t) {
   const st = prState(t.pr), ck = ckState(t.pr.checks);
   return `<a class="pr ${st}" href="${esc(t.pr.url)}" target="_blank" rel="noopener" title="${esc(`${st} · ${ckText(t.pr.checks)}`)}">${ck !== 'none' && st === 'open' ? `<i class="ck ${ck}"></i>` : ''}#${t.pr.number}${st === 'merged' ? ' merged' : st === 'draft' ? ' draft' : ''}</a>`;
 }
+/** The CI line under a ticket in Ship (or one that has a PR): a segmented bar of passed, failed and running checks. */
+function ciLine(t) {
+  const p = t.pr; if (!p) return '';
+  const st = prState(p);
+  if (st === 'merged') return '<div class="ci pass">Merged</div>';
+  const c = p.checks || { total: 0, passed: 0, failed: 0, pending: 0 };
+  if (!c.total) return `<div class="ci">${t.status === 'shipping' ? '<span class="spin"></span>' : ''}${p.checkedAt ? 'Waiting for checks to start' : 'Reading the PR from GitHub'}</div>`;
+  const w = (n) => `${(n / c.total) * 100}%`;
+  const label = c.failed ? `${c.failed} failing` : c.pending ? `${c.passed}/${c.total} passed` : `All ${c.total} passed`;
+  return `<div class="ci ${c.failed ? 'fail' : c.pending ? '' : 'pass'}">${c.pending && !c.failed ? '<span class="spin"></span>' : ''}<span class="cb"><i class="p" style="width:${w(c.passed)}"></i><i class="f" style="width:${w(c.failed)}"></i><i class="r" style="width:${w(c.pending)}"></i></span><span>${label}</span></div>`;
+}
+/** The shipping panel in the ticket modal: what stands between this ticket and Done. */
+function shipBox(t) {
+  const p = t.pr;
+  if (!p) return t.ship?.waived ? `<div class="shipbox"><h4>CI gate waived</h4><p>${esc(t.ship.waived)}</p></div>` : '';
+  const st = prState(p), c = p.checks || {};
+  const head = `<a href="${esc(p.url)}" target="_blank" rel="noopener">#${p.number}</a> ${esc(trunc(p.title || '', 60))}`;
+  const when = p.checkedAt ? `checked ${ago(p.checkedAt)} ago` : '';
+  let cls = '', title, body = '';
+  if (t.status === 'shipping') {
+    if (c.failed) { cls = 'fail'; title = 'Shipping · CI failed'; body = `<p>The PM has been told and sends it back for a fix.</p><ul>${(c.failing || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; }
+    else if (st === 'draft') { cls = 'fail'; title = 'Shipping · PR is a draft'; body = '<p>It must be marked ready for review.</p>'; }
+    else { title = 'Shipping · waiting for CI'; body = `<p>Moves to Done by itself when every check passes${t.ship?.requestedAt ? ` (waiting ${dur(Date.now() - Date.parse(t.ship.requestedAt))})` : ''}.</p>`; }
+  } else if (t.status === 'done') {
+    cls = 'pass'; title = st === 'merged' ? 'Done · merged' : t.ship?.waived ? 'Done · CI gate waived' : 'Done · PR open, CI passed';
+    body = t.ship?.waived ? `<p>${esc(t.ship.waived)}</p>` : st === 'merged' ? '' : '<p>Ready for you to review and merge.</p>';
+  } else { title = `Pull request ${st}`; cls = c.failed ? 'fail' : ''; if (c.failed) body = `<ul>${(c.failing || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; }
+  return `<div class="shipbox ${cls}"><h4>${title}<span class="r">${when}</span></h4><p>${head}</p>${ciLine(t)}${body}</div>`;
+}
 function sicon(t, cls = '') {
   if (isAsk(t)) return `<span class="si ask ${cls}" title="Needs you">!</span>`;
   if (t.status === 'done') return `<span class="si done ${cls}" title="Done">${CHECK}</span>`;
   if (t.status === 'backlog') return `<span class="si q ${cls}" title="Queued"></span>`;
   const i = stageIdx(t);
-  return `<span class="si prog ${cls}" style="--p:${[0, 20, 40, 65, 85][i] ?? 50}%" title="${STAGES[i].label}"></span>`;
+  return `<span class="si prog ${cls}" style="--p:${[0, 20, 40, 60, 75, 90][i] ?? 50}%" title="${STAGES[i].label}"></span>`;
 }
 
 function journey(t) {
@@ -535,7 +581,7 @@ function journey(t) {
 }
 function stepClass(t, i, j) {
   const cur = stageIdx(t);
-  if (t.status === 'done') return i === 5 ? 'fin' : j[STAGES[i].id].visited ? 'past' : 'skip';
+  if (t.status === 'done') return i === LAST ? 'fin' : j[STAGES[i].id].visited ? 'past' : 'skip';
   if (i < cur) return j[STAGES[i].id].visited ? 'past' : 'skip';
   if (i === cur) return `now${isAsk(t) ? ' ask' : ''}`;
   return '';
@@ -621,6 +667,8 @@ function overview() {
   const asks = all.filter(isAsk).sort((a, b) => a.escalation.askedAt.localeCompare(b.escalation.askedAt));
   const flight = all.filter((t) => ['planning', 'design', 'in_progress', 'qa'].includes(t.status)).sort(byPrio);
   const queued = all.filter((t) => t.status === 'backlog').sort(byPrio);
+  const shipping = all.filter((t) => t.status === 'shipping').sort(byPrio);
+  const ciFail = shipping.filter((t) => t.pr?.checks?.failed).length;
   const done = all.filter((t) => t.status === 'done').sort((a, b) => enteredAt(b).localeCompare(enteredAt(a)));
   const openPrs = all.filter((t) => t.pr && ['open', 'draft'].includes(prState(t.pr)));
   const unshipped = done.filter((t) => t.branch && !t.pr);
@@ -629,7 +677,7 @@ function overview() {
 
   const strip = `<div class="strip">
     ${asks.length ? `<span class="hot"><b>${asks.length}</b> need${asks.length === 1 ? 's' : ''} you</span>` : '<span>Nothing needs you</span>'}
-    <span><b>${flight.length}</b> in progress</span><span><b>${openPrs.length}</b> open PR${openPrs.length === 1 ? '' : 's'}</span>
+    <span><b>${flight.length}</b> in progress</span>${shipping.length ? `<span><b>${shipping.length}</b> waiting for CI</span>` : ''}${ciFail ? `<span class="hot">${ciFail} CI failing</span>` : ''}<span><b>${openPrs.length}</b> open PR${openPrs.length === 1 ? '' : 's'}</span>
     <span><b>${week}</b> done this week</span><span><b>${queued.length}</b> queued</span>
     <span class="muted">${working} of ${S.b.roster.length} working</span>
     ${unshipped.length ? `<span class="hot">${unshipped.length} finished without a PR</span>` : ''}</div>`;
@@ -643,7 +691,8 @@ function overview() {
   const main = `${strip}${pipeline(all)}
     ${sect('asks', 'Needs you', 'Reviews and decisions only you can make', asks, askRow, 20)}
     ${sect('flight', 'In progress', '', flight, row, 20)}
-    ${sect('prs', 'Pull requests', 'Refreshed from GitHub every minute', [...openPrs, ...unshipped], prRow, 6)}
+    ${sect('ship', 'Shipping', 'PR open; moves to Done when CI passes', shipping, shipRow, 20)}
+    ${sect('prs', 'Pull requests', 'Refreshed from GitHub every minute (every 20 s while shipping)', [...openPrs, ...unshipped], prRow, 6)}
     ${sect('queued', 'Queued', 'Highest priority first', queued, row, 6)}
     ${sect('done', 'Done', '', done, row, 6)}`;
   return `<div class="grid"><div>${main}</div><div>${activityChart()}${feed()}</div></div>`;
@@ -657,7 +706,7 @@ function pipeline(all) {
       const n = ts.length;
       ts = s.id === 'done' ? ts.sort((a, b) => enteredAt(b).localeCompare(enteredAt(a))) : ts.sort((a, b) => isAsk(b) - isAsk(a) || byPrio(a, b));
       const shown = S.more[s.id] ? ts : ts.slice(0, 10);
-      return `<div class="stage ${i === 5 ? 's-done' : ''}"><div class="stage-h"><span>${s.label}</span><b class="${n ? '' : 'zero'}">${n}</b></div>
+      return `<div class="stage ${i === LAST ? 's-done' : s.id === 'shipping' ? 's-ship' : ''}"><div class="stage-h"><span>${s.label}</span><b class="${n ? '' : 'zero'}">${n}</b></div>
         <div class="stage-bar"><i style="width:${(n / total) * 100}%"></i></div>
         <div class="chips">${shown.map((t) => `<button class="chip ${isAsk(t) ? 'ask' : ''}" data-open="${t.id}" title="${esc(t.title)}">${sicon(t, 'sm')}${t.id}</button>`).join('')}${ts.length > shown.length ? `<button class="more" data-more="${s.id}">+${ts.length - shown.length}</button>` : ''}</div></div>`;
     }).join('')}</div></section>`;
@@ -669,6 +718,11 @@ function row(t) {
   return `<div class="row" data-open="${t.id}" tabindex="0" role="button">${sicon(t)}<span class="id mono">${t.id}</span>
     <span class="tt"><span class="t1">${t.priority === 'P0' ? '<span class="prio">Urgent</span> ' : ''}${esc(t.title)}</span><span class="t2">${esc(trunc(gist(t), 160))}</span></span>
     <span class="rt">${t.status !== 'backlog' ? mini(t) : ''}${prChip(t)}${who.length ? `<span class="avs">${who.map(av).join('')}</span>` : ''}<time>${ago(t.updatedAt)}</time></span></div>`;
+}
+function shipRow(t) {
+  return `<div class="row" data-open="${t.id}" tabindex="0" role="button">${sicon(t)}<span class="id mono">${t.id}</span>
+    <span class="tt"><span class="t1">${esc(t.title)}</span><span class="t2">${t.pr?.checks?.failed ? esc(`Failing: ${t.pr.checks.failing.join(', ')}`) : esc(trunc(gist(t), 120))}</span></span>
+    <span class="rt" style="min-width:210px">${prChip(t)}<span style="flex:1;min-width:120px">${ciLine(t).replace('class="ci', 'style="margin:0" class="ci')}</span></span></div>`;
 }
 function askRow(t) {
   const e = t.escalation, data = (e.reasons || []).some((r) => /^data/i.test(r));
@@ -710,6 +764,8 @@ function feedLine(e) {
     case 'ticket.artifact': return `${who} attached ${m} to ${t}`;
     case 'ticket.pr': return `${who} opened a pull request for ${t}`;
     case 'pr.merged': return `Pull request ${m} on ${t}`;
+    case 'ticket.shipped': return `CI passed on ${t}; it is done`;
+    case 'ci.failed': return `<span style="color:var(--red)">${m}</span> (${t})`;
     case 'escalation.opened': return `${who} asked you to ${e.kind === 'review' ? 'review' : 'decide on'} ${t}`;
     case 'escalation.answered': return `${who} ${e.decision === 'approved' ? 'approved' : e.decision === 'changes' ? 'asked for changes on' : 'answered'} ${t}`;
     case 'cto.comment': return `${who} left a note on ${t}`;
@@ -735,6 +791,7 @@ function kcard(t, cto) {
     <div class="t">${esc(t.title)}</div>
     ${cto ? `<div class="kq"><span class="tag ${isReview(t) ? 'rev' : 'q'}">${isReview(t) ? 'Review' : 'Decide'}</span> ${esc(t.escalation.question)}</div>` : ''}
     ${['planning', 'design', 'in_progress', 'qa'].includes(t.status) && t.progress ? `<div class="pbar"><i style="width:${t.progress}%"></i></div>` : ''}
+    ${t.status === 'shipping' || (t.pr && t.status !== 'done' && !cto) ? ciLine(t) : ''}
   </div>`;
 }
 function board() {
@@ -763,7 +820,7 @@ function ticketModal() {
   if (!t) { $('#tdlg').innerHTML = ''; return; }
   const j = journey(t), people = busy(t);
   const tabs = [['overview', 'Summary'], ['brief', 'Full brief'], ['files', `Deliverables${t.artifacts.length ? ` ${t.artifacts.length}` : ''}`], ['activity', 'Activity']];
-  const spent = STAGES.slice(0, 5).filter((s) => j[s.id].ms);
+  const spent = STAGES.slice(0, LAST).filter((s) => j[s.id].ms);
   const msTotal = spent.reduce((a, s) => a + j[s.id].ms, 0) || 1;
   $('#tdlg').innerHTML = `
     <div class="dh">${sicon(t)}<span class="mono">${t.id}</span><span>·</span><span>${TYPES[t.type]}</span>${t.parent ? `<span>· part of <button class="tl" data-open="${t.parent}">${t.parent}</button></span>` : ''}<button class="x" data-act="close" aria-label="Close">${X}</button></div>
@@ -772,6 +829,7 @@ function ticketModal() {
         <h2>${esc(t.title)}</h2>
         <div><div class="short-l">In short</div><div class="short">${esc(trunc(gist(t), 320)) || '<span class="muted">The PM adds a summary when it picks this up.</span>'}</div></div>
         ${isAsk(t) ? askBox(t) : ''}
+        ${t.pr || t.ship?.waived ? shipBox(t) : ''}
         <div>
           <div class="jr">${STAGES.map((s, i) => { const c = stepClass(t, i, j), x = j[s.id]; return `<div class="jn ${c}" style="--p:${Math.max(8, t.progress)}%"><div class="nd"></div><b>${s.label}</b><small>${x.visited ? `${[...x.people].slice(0, 3).map(av).join('')}${s.id !== 'done' && x.ms ? `<span>${dur(x.ms)}</span>` : ''}` : c === 'skip' ? 'skipped' : ''}</small></div>`; }).join('')}</div>
           ${spent.length ? `<div class="split" title="Time spent per stage">${spent.map((s) => `<i style="width:${(j[s.id].ms / msTotal) * 100}%;background:${STAGE_COLOR[STAGES.indexOf(s)]}"></i>`).join('')}</div>

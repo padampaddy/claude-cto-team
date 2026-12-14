@@ -53,7 +53,10 @@ Writing
                                            ask the CTO to approve a design or PR (PM only)
   pr <id> <github-pr-url>                  attach the ticket's pull request; the board tracks its state and checks
   answer <id> "<answer>" [--approve|--changes]   record a CTO answer given in chat (as cto)
-  done <id> "<summary>"
+  done <id> "<summary>" [--waive "<why>"]
+                                           code tickets need an attached PR: they wait in Shipping and
+                                           move to Done by themselves when CI passes. --waive only for a
+                                           ticket with no code, or CI failures that also fail on the base branch
   archive <id>
   settings --wip N | --open-prs true|false  (as cto, relayed by the PM)
 
@@ -210,7 +213,8 @@ async function stop() {
 async function ls() {
   const b = await api('GET', '/api/board');
   const inFlight = b.tickets.filter((t) => !t.archived && ['planning', 'design', 'in_progress', 'qa'].includes(t.status)).length;
-  console.log(`${b.project.name} — ${readServerInfo()?.url}   (in flight ${inFlight}/${b.settings.wipLimit}; Needs CTO tickets don't count; pull requests ${b.settings.openPRs === false ? 'off' : 'on'})`);
+  const shipping = b.tickets.filter((t) => !t.archived && t.status === 'shipping').length;
+  console.log(`${b.project.name} — ${readServerInfo()?.url}   (in flight ${inFlight}/${b.settings.wipLimit}; Needs CTO and Shipping tickets don't count${shipping ? `; ${shipping} shipping` : ''}; pull requests ${b.settings.openPRs === false ? 'off' : 'on'})`);
   console.log('\nTeam:');
   for (const r of b.roster) {
     const a = b.agents[r.id];
@@ -244,7 +248,9 @@ async function report() {
   };
   const groups = [
     ['NEEDS YOU', live.filter(pend), (t) => line(t, ` — ${t.escalation.kind === 'review' ? 'review' : 'decision'}: ${one(t.escalation.question, 90)}`)],
-    ['SHIPPED AS A PULL REQUEST', live.filter((t) => t.pr && !pend(t)), (t) => line(t, `\n      ${prTxt(t.pr)}`)],
+    ['SHIPPING (PR open, waiting for CI)', live.filter((t) => t.status === 'shipping'), (t) => line(t, `\n      ${prTxt(t.pr)}`)],
+    ['DONE (PR open, CI passed)', live.filter((t) => t.pr && t.status === 'done' && !pend(t)), (t) => line(t, `\n      ${prTxt(t.pr)}${t.ship?.waived ? ` — CI gate waived: ${t.ship.waived}` : ''}`)],
+    ['PR OPEN, STILL BEING WORKED ON', live.filter((t) => t.pr && !['done', 'shipping'].includes(t.status) && !pend(t)), (t) => line(t, `\n      ${prTxt(t.pr)}`)],
     ['FINISHED BUT NOT SHIPPED (no pull request yet)', live.filter((t) => t.status === 'done' && t.branch && !t.pr), (t) => line(t, ` — branch ${t.branch}`)],
     ['DONE WITHOUT CODE (research, runbooks)', live.filter((t) => t.status === 'done' && !t.branch && !t.pr), (t) => line(t)],
     ['IN PROGRESS', live.filter((t) => ['planning', 'design', 'in_progress', 'qa'].includes(t.status) && !t.pr), (t) => line(t, ` — ${colName(t.status)}, ${roleName(t.assignee)}, ${t.progress}%`)],
@@ -429,8 +435,14 @@ async function run() {
     }
     case 'done': {
       const id = need(pos[0], 'ticket id');
-      await api('POST', `/api/tickets/${id}/log`, { actor: ACTOR, message: need(pos[1], 'summary'), kind: 'result', progress: 100 });
-      return print(await api('PATCH', `/api/tickets/${id}`, { actor: ACTOR, status: 'done' }));
+      const summary = need(pos[1], 'summary');
+      const t = await api('PATCH', `/api/tickets/${id}`, { actor: ACTOR, status: 'done', waive: opts.waive });
+      await api('POST', `/api/tickets/${id}/log`, { actor: ACTOR, message: summary, kind: 'result', progress: 100 });
+      if (t.status === 'shipping') {
+        console.log(`${id} is in Shipping: waiting for CI on #${t.pr.number}. The board moves it to Done when the checks pass, and tells you (BOARD wait) if they fail. Move on to other work.`);
+        return;
+      }
+      return print(t);
     }
     case 'archive':
       return print(await api('PATCH', `/api/tickets/${need(pos[0], 'ticket id')}`, { actor: ACTOR, archived: true }));

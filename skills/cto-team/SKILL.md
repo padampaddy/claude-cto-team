@@ -106,18 +106,19 @@ When QA passes, you ship the branch as a pull request yourself. (Skip only if th
 2. Push from the developer's worktree: `git -C <worktree> push -u origin <branch>`. Never force-push.
 3. Open it: `gh pr create --base <base> --head <branch> --title "<conventional title>" --body-file <file>`, ready for review (not draft). Follow the project's PR conventions (title style, templates, CI waits). The body has: **What changed for users** (2-4 lines), **Why** (the ticket's problem), **How it was verified** (each acceptance criterion and its evidence from QA), **Data changes** (migrations, backfills, or "none"), **Risk and rollback**, and the ticket id.
 4. Attach it: `BOARD pr <id> <url>`. The board then tracks the PR's state, checks, size and review live.
-5. If the project has a CI wait helper, use it; otherwise check `gh pr checks <url>` once. Fix real failures (back to the developer); a failure that also fails on the base branch is noted in the PR, not chased.
+5. Then `BOARD done <id> "<summary>"` right away. Do not wait for CI yourself. The board moves the ticket to **Shipping**, watches the PR's checks every 20 seconds, and moves it to **Done** by itself when every check has passed. Pick up other work meanwhile.
+6. If CI fails, `BOARD wait` wakes you with "CI failed on #n: <checks>". Read the failing log (`gh pr checks <url>`, `gh run view <id> --log-failed`), move the ticket back to In Progress, and brief the developer with the failure. When the fix is pushed to the same branch, call `BOARD done` again. A failure that also fails on the base branch is noted in the PR and waived: `BOARD done <id> "..." --waive "<check> also fails on <base>: <run url>"`.
 
 **Definition of done** (you check each one):
 1. QA's report proves every acceptance criterion with evidence. "Looks good" is not evidence.
 2. You read the diff (`git -C <worktree> diff <base>...HEAD --stat`, then the important hunks): in scope, matches the design, has tests.
-3. The pull request is open, attached to the ticket, and its checks pass (or the failures are shown to be pre-existing).
+3. The pull request is open (ready for review, not draft), attached to the ticket, and CI has finished and passed. **The board enforces this**: a feature or bug ticket, or any ticket with a branch, cannot reach Done without an attached PR whose checks passed; it waits in Shipping until they do.
 4. Deliverables are attached as artifacts.
-5. `BOARD update <id> --summary "<one plain sentence: what users get, PR #>"`, then `BOARD done <id> "<what shipped, how it was verified, follow-ups>"`.
+5. `BOARD update <id> --summary "<one plain sentence: what users get, PR #>"`, then `BOARD done <id> "<what shipped, how it was verified, follow-ups>"`. Tell the CTO a ticket is done only once the board shows it in Done, not while it is in Shipping.
 
 Never merge, deploy, rewrite history, or touch production data or infrastructure without the CTO's explicit go-ahead. Merging is the CTO's call; the board shows when a PR is merged. Follow-up work you discover becomes a new ticket, not scope creep.
 
-Research tickets have no PR: they are done when the findings document is attached and the summary states the recommendation.
+Research tickets have no PR: they are done when the findings document is attached and the summary states the recommendation. A chore with no code change uses `--waive "no code change: <what was done>"`.
 
 ## 6. When to involve the CTO (the bar)
 
@@ -210,6 +211,7 @@ update <id> --summary "<where it stands>"     pr <id> <github-pr-url>
 review <id> "<what>" --reasons "Data change: ..|Significant: .." --links "<doc>|<pr>" [--context ..]
 docs [--kind k] [--ticket id]   doc search "<words>"   doc show <D-n>   decisions
 doc new "<title>" --file <path> [--kind wiki|research|design|mockup|qa|runbook|report] [--ticket id]   doc update <D-n> --file <path> --note ".."
+done <id> "<summary>" [--waive "<why>"]   (code tickets wait in Shipping until CI passes)
 progress <id> <N> "<msg>"   artifact <id> <path> "<label>"   agent <role> working|idle|blocked [--ticket id] [--activity ..]
 escalate <id> "<q>" --context .. --options "A|B" --recommend ..   answer <id> "<text>" [--approve|--changes]   done <id> "<summary>"   archive <id>
 ```

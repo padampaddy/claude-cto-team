@@ -281,13 +281,17 @@ function patchTicket(id, body) {
   }
   if (body.status !== undefined && body.status !== t.status) {
     if (!STATUS_IDS.includes(body.status)) bad(`status must be one of ${STATUS_IDS.join(', ')}`);
-    if (body.status === 'blocked' && !(t.escalation && !t.escalation.answer)) bad('use the escalate endpoint to move a ticket to Needs CTO');
-    const from = t.status;
-    t.status = body.status;
-    enterStage(t, actor);
-    if (t.status === 'done') { t.progress = 100; releaseAgentsOn(t.id); }
-    if (from === 'blocked' && t.escalation && !t.escalation.answer) t.escalation.withdrawn = nowIso();
-    changes.push(`moved ${COLUMNS.find((c) => c.id === from)?.name} → ${COLUMNS.find((c) => c.id === t.status)?.name}`);
+    if (body.status === 'done' || body.status === 'shipping') body.status = shipGate(t, body, actor, changes);
+    if (body.status !== t.status) {
+      if (body.status === 'blocked' && !(t.escalation && !t.escalation.answer)) bad('use the escalate endpoint to move a ticket to Needs CTO');
+      const from = t.status;
+      t.status = body.status;
+      enterStage(t, actor);
+      if (t.status === 'done') { t.progress = 100; releaseAgentsOn(t.id); if (t.ship) t.ship.pending = false; }
+      if (t.status !== 'shipping' && t.status !== 'done' && t.ship) t.ship.pending = false;
+      if (from === 'blocked' && t.escalation && !t.escalation.answer) t.escalation.withdrawn = nowIso();
+      changes.push(`moved ${COLUMNS.find((c) => c.id === from)?.name} → ${COLUMNS.find((c) => c.id === t.status)?.name}`);
+    }
   }
   if (body.archived !== undefined) { t.archived = !!body.archived; changes.push(t.archived ? 'archived' : 'unarchived'); }
   if (!changes.length) return t;
@@ -522,6 +526,68 @@ function summarizeChecks(rollup = []) {
   return out;
 }
 
+/** Code tickets reach Done only with an open (or merged) pull request whose checks have finished and passed. */
+const CODE_TYPES = new Set(['feature', 'bug']);
+const NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
+function needsShip(t) {
+  if (board.settings.openPRs === false) return false;
+  return !!(t.pr || t.branch || CODE_TYPES.has(t.type));
+}
+/** passed | running | failed | draft | closed | nopr */
+function shipState(t) {
+  const p = t.pr;
+  if (!p) return 'nopr';
+  if (p.state === 'MERGED') return 'passed';
+  if (p.state === 'CLOSED') return 'closed';
+  if (p.draft) return 'draft';
+  const c = p.checks;
+  if (!c || !p.checkedAt) return 'running';
+  if (c.failed) return 'failed';
+  if (c.pending) return 'running';
+  if (!c.total) return Date.now() - Date.parse(p.attachedAt || p.checkedAt) > NO_CHECKS_GRACE_MS ? 'passed' : 'running';
+  return 'passed';
+}
+function shipGate(t, body, actor, changes) {
+  if (body.status === 'shipping' && !t.pr) bad(`${t.id} has no pull request. Attach it first: BOARD pr ${t.id} <url>`);
+  if (body.status === 'shipping') { t.ship = { pending: true, requestedAt: nowIso(), by: actor, notified: null }; return 'shipping'; }
+  const waive = str(body.waive, 200).trim();
+  if (actor === 'cto' || !needsShip(t)) return 'done';
+  if (waive) { t.ship = { ...(t.ship || {}), waived: waive, pending: false }; changes.push(`CI gate waived: ${waive}`); return 'done'; }
+  const st = shipState(t);
+  if (st === 'nopr') bad(`${t.id} is a code ticket with no pull request. Open it and attach it (BOARD pr ${t.id} <url>); the ticket then moves to Shipping and to Done when CI passes. For a ticket with no code, use: BOARD done ${t.id} "..." --waive "<why there is no PR>"`);
+  if (st === 'closed') bad(`Pull request #${t.pr.number} is closed. Reopen it or attach a new one.`);
+  if (st === 'draft') bad(`Pull request #${t.pr.number} is a draft. Mark it ready for review (gh pr ready) first.`);
+  if (st === 'failed') bad(`CI is failing on #${t.pr.number} (${t.pr.checks.failing.join(', ')}). Fix it, or if the failure also fails on the base branch: --waive "<evidence>"`);
+  if (st === 'passed') return 'done';
+  t.ship = { pending: true, requestedAt: nowIso(), by: actor, notified: null };
+  changes.push(`waiting for CI on #${t.pr.number}; moves to Done when it passes`);
+  setTimeout(() => refreshPr(t), 10);
+  return 'shipping';
+}
+/** Called after every PR refresh: a Shipping ticket finishes when CI passes, and the PM is told once per failure. */
+function advanceShip(t) {
+  if (t.status !== 'shipping') return false;
+  const st = shipState(t), n = t.pr ? `#${t.pr.number}` : 'the PR';
+  t.ship = t.ship || { pending: true, requestedAt: nowIso(), by: 'pm', notified: null };
+  if (st === 'passed') {
+    const from = t.status;
+    t.status = 'done'; enterStage(t, 'pm'); t.progress = 100; releaseAgentsOn(t.id); t.ship.pending = false; t.ship.passedAt = nowIso();
+    addLog(t, 'pm', 'update', `CI passed on ${n}; moved ${from === 'shipping' ? 'Shipping' : from} → Done`);
+    emit('ticket.shipped', 'pm', t.id, `CI passed on ${n}; done`, { inbox: true });
+    return true;
+  }
+  const key = st === 'failed' ? `failed:${t.pr.checks.failing.join(',')}` : st === 'closed' || st === 'draft' ? st : null;
+  if (key && t.ship.notified !== key) {
+    t.ship.notified = key;
+    const msg = st === 'failed' ? `CI failed on ${n}: ${t.pr.checks.failing.join(', ')}` : st === 'closed' ? `${n} was closed while shipping` : `${n} is a draft again`;
+    addLog(t, 'pm', 'blocker', msg.slice(0, 280));
+    emit('ci.failed', 'pm', t.id, msg.slice(0, 280), { inbox: true });
+    return true;
+  }
+  if (!key) t.ship.notified = null;
+  return false;
+}
+
 function setPr(id, body) {
   const t = ticketOr404(id);
   const actor = actorOf(body, 'pm');
@@ -529,7 +595,7 @@ function setPr(id, body) {
   const m = url.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/i);
   if (!m) bad('url must be a GitHub pull request URL');
   const same = t.pr && t.pr.url === url;
-  t.pr = { ...(same ? t.pr : {}), url, repo: m[1], number: Number(m[2]), state: same ? t.pr.state : 'OPEN' };
+  t.pr = { ...(same ? t.pr : {}), url, repo: m[1], number: Number(m[2]), state: same ? t.pr.state : 'OPEN', attachedAt: same ? t.pr.attachedAt || nowIso() : nowIso() };
   addLog(t, actor, 'pr', `Opened pull request #${m[2]}`);
   emit('ticket.pr', actor, t.id, `Pull request #${m[2]}`, { url });
   setTimeout(() => refreshPr(t), 10);
@@ -558,13 +624,20 @@ function refreshPr(t) {
       } catch { t.pr.error = 'Unexpected reply from gh'; }
     }
     t.pr.checkedAt = nowIso();
-    if (JSON.stringify({ ...t.pr, checkedAt: 0 }) !== JSON.stringify({ ...JSON.parse(before), checkedAt: 0 })) commit();
+    const moved = advanceShip(t);
+    if (moved || JSON.stringify({ ...t.pr, checkedAt: 0 }) !== JSON.stringify({ ...JSON.parse(before), checkedAt: 0 })) commit();
   });
 }
 
+let prTick = 0;
 setInterval(() => {
-  for (const t of board.tickets) if (t.pr && !t.archived && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
-}, 60000).unref();
+  prTick++;
+  for (const t of board.tickets) {
+    if (!t.pr || t.archived) continue;
+    if (t.status === 'shipping') refreshPr(t);
+    else if (prTick % 3 === 0 && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
+  }
+}, 20000).unref();
 
 // ---------------------------------------------------------------- artifacts
 
