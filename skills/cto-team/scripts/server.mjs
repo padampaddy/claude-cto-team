@@ -7,6 +7,7 @@ import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -20,6 +21,9 @@ const DATA_DIR = path.resolve(args.data && args.data !== true ? args.data : path
 const PROJECT_ROOT = path.dirname(DATA_DIR);
 const BASE_PORT = Number(args.port) || 4747;
 const HOST = '127.0.0.1';
+/** Where to listen. 127.0.0.1 by default; 0.0.0.0 (or a LAN address) lets other devices on the network in, with a token. */
+const BIND = typeof args.host === 'string' ? args.host : HOST;
+const NETWORK = !['127.0.0.1', 'localhost', '::1'].includes(BIND);
 const BOARD_FILE = path.join(DATA_DIR, 'board.json');
 const SERVER_FILE = path.join(DATA_DIR, 'server.json');
 const UI_FILE = path.join(HERE, '..', 'ui', 'index.html');
@@ -906,11 +910,41 @@ function readBody(req) {
   });
 }
 
-const isLocalHost = (req) => { const host = (req.headers.host || '').toLowerCase(); return host === `127.0.0.1:${activePort}` || host === `localhost:${activePort}`; };
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const fromThisComputer = (req) => LOOPBACK.has(req.socket.remoteAddress);
+// "This computer" needs both a local Host header and a loopback connection: once the board listens on the network, anyone can send Host: 127.0.0.1.
+const isLocalHost = (req) => { const host = (req.headers.host || '').toLowerCase(); return fromThisComputer(req) && (host === `127.0.0.1:${activePort}` || host === `localhost:${activePort}`); };
+
+/** The token other devices on the network need. Kept in the board folder, never sent anywhere. */
+let networkToken = null;
+function loadNetworkToken() {
+  const f = path.join(DATA_DIR, 'network-token');
+  try { networkToken = fs.readFileSync(f, 'utf8').trim(); } catch { /* none yet */ }
+  if (!networkToken) { networkToken = crypto.randomBytes(18).toString('base64url'); fs.writeFileSync(f, networkToken, { mode: 0o600 }); }
+  return networkToken;
+}
+const sameToken = (a) => { if (!a || !networkToken) return false; const x = Buffer.from(String(a)), y = Buffer.from(networkToken); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+/** A device on the network: it opens the board once with ?token=…, which sets a cookie; the CLI can send a Bearer header. */
+function networkAuth(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const q = url.searchParams.get('token');
+  if (q !== null) {
+    if (!sameToken(q)) throw new HttpError(401, 'wrong board token');
+    url.searchParams.delete('token');
+    res.writeHead(302, { location: url.pathname + url.search, 'set-cookie': `cto_team_token=${networkToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000` });
+    res.end();
+    return false;
+  }
+  const bearer = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!sameToken(cookie(req, 'cto_team_token')) && !sameToken(bearer)) throw new HttpError(401, 'this board needs its token: open the network link that board.mjs start printed');
+  return true;
+}
+const networkUrls = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal && (BIND === '0.0.0.0' || i.address === BIND)).map((i) => `http://${i.address}:${activePort}/?token=${networkToken}`);
 const isRemoteHost = (req) => { const r = remote(); return !!r.hostname && (req.headers.host || '').toLowerCase() === r.hostname; };
 function originAllowed(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // CLI and curl send none
+  if (req.network) return origin === `http://${req.headers.host}`;
   if (req.remote) return origin === `https://${remote().hostname}`;
   return origin === `http://127.0.0.1:${activePort}` || origin === `http://localhost:${activePort}`;
 }
@@ -1019,7 +1053,17 @@ const server = http.createServer(async (req, res) => {
         if (b.actor && b.actor !== 'cto') throw new HttpError(403, 'remote changes are made as the CTO');
         req.bodyCache = b;
       }
-    } else if (!isLocalHost(req)) throw new HttpError(403, 'host not allowed');
+    } else if (!isLocalHost(req)) {
+      if (!NETWORK || fromThisComputer(req)) throw new HttpError(403, 'host not allowed');
+      // Another device on the network: it acts as the CTO, like the tunnel, and cannot stop the board, open terminals or change remote access.
+      if (!networkAuth(req, res)) return;
+      req.remote = true; req.network = true; req.user = `network ${req.socket.remoteAddress}`;
+      if (req.method !== 'GET') {
+        const b = await readBody(req);
+        if (b.actor && b.actor !== 'cto') throw new HttpError(403, 'network changes are made as the CTO');
+        req.bodyCache = b;
+      }
+    }
     await route(req, res);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
@@ -1032,7 +1076,7 @@ server.requestTimeout = 0;
 
 function writeServerFile() {
   fs.writeFileSync(SERVER_FILE, JSON.stringify({
-    url: `http://${HOST}:${activePort}`, port: activePort, pid: process.pid, dataDir: DATA_DIR, startedAt,
+    url: `http://${HOST}:${activePort}`, port: activePort, host: BIND, ...(NETWORK ? { networkUrls: networkUrls() } : {}), pid: process.pid, dataDir: DATA_DIR, startedAt,
   }, null, 2));
 }
 
@@ -1055,7 +1099,8 @@ function listen(port, triesLeft) {
     if (e.code === 'EADDRINUSE' && !args['strict-port'] && triesLeft > 0) listen(port + 1, triesLeft - 1);
     else { console.error(e.message); process.exit(1); }
   });
-  server.listen(port, HOST, () => {
+  if (NETWORK) loadNetworkToken();
+  server.listen(port, BIND, () => {
     save();
     writeServerFile();
     for (const t of board.tickets) if (t.pr && !['MERGED', 'CLOSED'].includes(t.pr.state)) refreshPr(t);
@@ -1078,6 +1123,7 @@ function listen(port, triesLeft) {
     save();
     startTunnel();
     console.log(`CTO Team board for "${board.project.name}" at http://${HOST}:${activePort}  (data: ${DATA_DIR})`);
+    if (NETWORK) console.log(`Listening on ${BIND}:${activePort}. Other devices on the network open:\n  ${networkUrls().join('\n  ') || '(no network address found)'}`);
   });
 }
 // Two servers on one board would each hold their own copy in memory and overwrite each other's changes.

@@ -24,7 +24,9 @@ Global flags: --data <dir>   board folder (default: nearest .cto-team, else <git
               --as <role>    who is acting: ${ACTORS.join(' | ')}  (default pm)
 
 Server
-  start [--port 4747] [--name "Project"]   start the board (detached) if not running; prints the URL
+  start [--port 4747] [--name "Project"] [--host 0.0.0.0]
+                                           start the board (detached) if not running; prints the URL.
+                                           --host 0.0.0.0 lets other devices on the network in with a token link (kept until --host 127.0.0.1)
   stop                                     stop the board server
   url                                      print the board URL
 
@@ -197,15 +199,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { return !!pid && process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; } };
 
 function start() { return withStartLock(startLocked); }
+function printNetwork(info) {
+  if (!info?.networkUrls) return;
+  console.log(`On the network (${info.host}); open once on another device, the link signs it in:\n  ${info.networkUrls.join('\n  ') || '(no network address found)'}`);
+}
 async function startLocked() {
   const info = readServerInfo();
   const h = await healthy(info);
-  if (h && h.version === VERSION) {
+  const host = typeof opts.host === 'string' ? opts.host : info?.host && info.host !== '127.0.0.1' ? info.host : null;
+  const sameHost = (info?.host || '127.0.0.1') === (host || '127.0.0.1');
+  if (h && h.version === VERSION && sameHost) {
     console.log(`Board already running: ${info.url}`);
+    printNetwork(info);
     return;
   }
   if (h) {
-    console.log(`Upgrading the running board (v${h.version || '1.0'} → v${VERSION})…`);
+    console.log(h.version === VERSION ? `Restarting the board on ${host || '127.0.0.1'}…` : `Upgrading the running board (v${h.version || '1.0'} → v${VERSION})…`);
     await api('POST', '/api/shutdown', {});
     // Never start a second server beside the old one: wait until it has really gone.
     const gone = Date.now() + 10000;
@@ -220,6 +229,7 @@ async function startLocked() {
   const logFd = fs.openSync(path.join(DATA_DIR, 'server.log'), 'a');
   const args = [SERVER, '--data', DATA_DIR, '--port', String(opts.port || info?.port || 4747)];
   if (typeof opts.name === 'string') args.push('--name', opts.name);
+  if (host && host !== '127.0.0.1') args.push('--host', host);
   const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', logFd, logFd], windowsHide: true, cwd: path.dirname(DATA_DIR) });
   child.unref();
   const until = Date.now() + 15000;
@@ -228,6 +238,7 @@ async function startLocked() {
     const now = readServerInfo();
     if (now && (await healthy(now))) {
       console.log(`Board running: ${now.url}\nData: ${DATA_DIR}`);
+      printNetwork(now);
       return;
     }
   }

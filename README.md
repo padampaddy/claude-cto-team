@@ -51,6 +51,10 @@ The board server then runs the tunnel itself and checks the Cloudflare Access to
 
 It is a zero-dependency Node server bound to `127.0.0.1` that rejects cross-origin and foreign-host requests. Each project keeps its own board in `<project>/.cto-team/`, which is added to `.git/info/exclude` automatically.
 
+### On your network
+
+`board.mjs start --host 0.0.0.0` makes the board reachable from other devices on your network. Start prints one link per network address with a token in it. Open it once on a phone or laptop and it signs that browser in with a cookie, then drops the token from the address. Without the token, devices get 401. Devices on the network act as the CTO, like the Cloudflare tunnel: they can't stop the board, open terminals or change remote access. The token lives in `.cto-team/network-token`: delete it and restart to sign every device out. `start --host 127.0.0.1` makes the board local-only again.
+
 ### Mockups (Nano Banana 3 via OpenRouter)
 
 The designer generates its mockups as images: `board.mjs mockup <ticket> "<screen, state, copy>" --ref current-screen.png` sends the prompt and screenshots of the current product to `google/gemini-nano-banana-3` on OpenRouter, saves the PNG under `.cto-team/mockups/`, and attaches it to the ticket. It needs an OpenRouter key in `OPENROUTER_API_KEY` or `OPEN_ROUTER_API_KEY`, from the environment or the project's `.env`. `--model` picks another OpenRouter image model; without a key the designer falls back to annotated screenshots.
